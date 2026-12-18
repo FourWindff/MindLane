@@ -117,15 +117,7 @@ export const TRANSIENT_NODE_DATA_FLAGS = [
   'editing',
   'justAdded',
   'exiting',
-  'processing',
-  'expanded',
-  'generating',
-  // Manual palace run state (live progress and the resume affordance).
-  'runStage',
-  'runStopped',
-  // Cascade animation transient markers (agent write path):
-  // staggered enter delay / reverse exit delay / gliding and its origin.
-  'cascadeDelay',
+  // Reverse exit delay / gliding and its origin (move animation).
   'exitingDelay',
   'gliding',
   'glideFrom',

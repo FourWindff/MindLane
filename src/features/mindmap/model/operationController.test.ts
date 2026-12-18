@@ -64,7 +64,6 @@ describe('MindmapOperationController', () => {
 
   function createController(
     overrides: {
-      aiBusy?: boolean
       nodes?: Node[]
       edges?: Edge[]
       lastChildByParent?: Map<string, string>
@@ -76,11 +75,9 @@ describe('MindmapOperationController', () => {
         nodes: overrides.nodes ?? nodes,
         edges: overrides.edges ?? edges,
         selectedId,
-        aiBusy: overrides.aiBusy ?? false,
       }),
       selection: {
         setSelectedId,
-        setSelectedTopicIds: vi.fn(),
         setHasSelection: vi.fn(),
       },
       flow: {
@@ -154,40 +151,6 @@ describe('MindmapOperationController', () => {
     expect(setSelectedId).toHaveBeenLastCalledWith('b')
   })
 
-  it('blocks structural operations while AI is busy', () => {
-    const controller = createController({ aiBusy: true })
-
-    controller.addChild()
-    controller.addSibling()
-    controller.removeSelected()
-    controller.removeNodeOnly('a')
-    controller.undo()
-    controller.redo()
-
-    expect(editor.addChild).not.toHaveBeenCalled()
-    expect(editor.addSibling).not.toHaveBeenCalled()
-    expect(editor.deleteSubtrees).not.toHaveBeenCalled()
-    expect(editor.deleteNodeKeepingChildren).not.toHaveBeenCalled()
-    expect(editor.undo).not.toHaveBeenCalled()
-    expect(editor.redo).not.toHaveBeenCalled()
-  })
-
-  it('forwards only dimension measurements to the editor while AI is busy', () => {
-    const controller = createController({ aiBusy: true })
-
-    controller.handleNodesChange([
-      { id: 'a', type: 'dimensions' as const, dimensions: { width: 80, height: 30 } },
-      { id: 'a', type: 'select' as const, selected: true },
-      { id: 'a', type: 'position' as const, position: { x: 999, y: 999 } },
-    ])
-
-    // Dimensions keep flowing so freshly inserted nodes get measured and their
-    // edges connect at real sizes mid-stream; interaction changes stay blocked.
-    expect(editor.applyNativeNodeChanges).toHaveBeenCalledWith([
-      { id: 'a', type: 'dimensions', dimensions: { width: 80, height: 30 } },
-    ])
-  })
-
   describe('keyboard navigation', () => {
     // P has two children ordered by y: `first` then `second`.
     const branchNodes: Node[] = [
@@ -252,18 +215,6 @@ describe('MindmapOperationController', () => {
 
       expect(editor.setNodeCollapsed).toHaveBeenCalledWith('a', false)
       expect(setSelectedId).toHaveBeenLastCalledWith('a-child')
-    })
-
-    it('does not expand while AI is busy', () => {
-      selectedId = 'a'
-      const collapsedNodes = nodes.map((node) =>
-        node.id === 'a' ? { ...node, data: { ...node.data, collapsed: true } } : node,
-      )
-      const controller = createController({ nodes: collapsedNodes, aiBusy: true })
-
-      controller.navigateRight()
-
-      expect(editor.setNodeCollapsed).not.toHaveBeenCalled()
     })
   })
 })

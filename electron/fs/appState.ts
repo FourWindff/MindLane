@@ -8,7 +8,6 @@ import { coerceLastOpenedFilePath } from './workspace.js'
 
 // Keys that lived in settings.json before the workspace-state migration.
 // Dropped on merge so they do not resurrect when any setting is updated.
-// `apiKey` was the global fallback key; providerConfigs is now the only source.
 const LEGACY_SETTINGS_KEYS = ['expandedFolderPaths', 'lastOpenedFilePath', 'apiKey'] as const
 
 export class AppState {
@@ -52,22 +51,8 @@ export class AppState {
     try {
       const current = await this.load()
       const merged = { ...current, ...partial }
-      // Deep merge nested settings to preserve existing values on partial updates
-      if (partial.activeProviders) {
-        merged.activeProviders = { ...current.activeProviders, ...partial.activeProviders }
-      }
       if (partial.editor) {
         merged.editor = { ...current.editor, ...partial.editor }
-      }
-      if (partial.providerConfigs) {
-        const mergedConfigs = { ...current.providerConfigs }
-        for (const [key, value] of Object.entries(partial.providerConfigs)) {
-          mergedConfigs[key] = {
-            ...mergedConfigs[key],
-            ...value,
-          }
-        }
-        merged.providerConfigs = mergedConfigs
       }
       this.cache = this.merge(merged)
       await atomicWrite(this.filePath, JSON.stringify(this.cache, null, 2))
@@ -148,36 +133,19 @@ export class AppState {
     }
   }
 
-  async claimWorkspaceUuid(workspacePath: string, candidateUuid?: string): Promise<string> {
-    return this.claimUuid('workspacePathsByUuid', workspacePath, candidateUuid, directoryExists)
-  }
-
   async claimFileUuid(filePath: string, candidateUuid: string): Promise<string> {
-    return this.claimUuid('filePathsByUuid', filePath, candidateUuid, fs.existsSync)
-  }
-
-  /**
-   * Bind a path to a uuid, minting a fresh one when the candidate is already
-   * bound to a different path that still exists. A binding that is already
-   * correct is left untouched, so repeated opens and saves do not rewrite
-   * settings.json.
-   */
-  private async claimUuid(
-    mapKey: 'workspacePathsByUuid' | 'filePathsByUuid',
-    filePath: string,
-    candidateUuid: string | undefined,
-    exists: (indexedPath: string) => boolean,
-  ): Promise<string> {
     const resolvedPath = path.resolve(filePath)
     return this.enqueue(async () => {
       const settings = await this.load()
       let uuid = candidateUuid ?? crypto.randomUUID()
-      const indexedPath = settings[mapKey][uuid]
+      const indexedPath = settings.filePathsByUuid[uuid]
 
       if (indexedPath && path.resolve(indexedPath) === resolvedPath) return uuid
-      if (indexedPath && exists(indexedPath)) uuid = crypto.randomUUID()
+      if (indexedPath && fs.existsSync(indexedPath)) uuid = crypto.randomUUID()
 
-      await this.applyUpdate({ [mapKey]: { ...settings[mapKey], [uuid]: resolvedPath } })
+      await this.applyUpdate({
+        filePathsByUuid: { ...settings.filePathsByUuid, [uuid]: resolvedPath },
+      })
       return uuid
     })
   }
@@ -254,29 +222,18 @@ export class AppState {
   private merge(partial: Partial<AppSettings>): AppSettings {
     const rest = { ...partial } as Record<string, unknown>
     for (const key of LEGACY_SETTINGS_KEYS) delete rest[key]
+
     return {
-      ...DEFAULT_SETTINGS,
-      ...(rest as Partial<AppSettings>),
-      activeProviders: {
-        ...DEFAULT_SETTINGS.activeProviders,
-        ...partial.activeProviders,
-      },
-      providerConfigs: partial.providerConfigs ?? DEFAULT_SETTINGS.providerConfigs,
       editor: {
         ...DEFAULT_SETTINGS.editor,
         ...partial.editor,
       },
-      chatModel: partial.chatModel ?? DEFAULT_SETTINGS.chatModel,
-      palaceArtworkStyle:
-        partial.palaceArtworkStyle === 'raster' ? 'raster' : DEFAULT_SETTINGS.palaceArtworkStyle,
       recentFilesMax: partial.recentFilesMax ?? DEFAULT_SETTINGS.recentFilesMax,
       lastWorkspacePath: partial.lastWorkspacePath ?? DEFAULT_SETTINGS.lastWorkspacePath,
       recentWorkspacePaths: partial.recentWorkspacePaths ?? DEFAULT_SETTINGS.recentWorkspacePaths,
       restoreLastWorkspaceOnLaunch:
         partial.restoreLastWorkspaceOnLaunch ?? DEFAULT_SETTINGS.restoreLastWorkspaceOnLaunch,
-      workspacePathsByUuid: partial.workspacePathsByUuid ?? DEFAULT_SETTINGS.workspacePathsByUuid,
       filePathsByUuid: partial.filePathsByUuid ?? DEFAULT_SETTINGS.filePathsByUuid,
-      mcpServers: partial.mcpServers ?? DEFAULT_SETTINGS.mcpServers,
     }
   }
 }

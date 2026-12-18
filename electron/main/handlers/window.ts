@@ -9,11 +9,9 @@ export function registerWindowHandlers(ctx: HandlerContext): void {
 
   ipcMain.handle(IPC.WindowToggleMaximize, () => {
     const win = ctx.getWindow()
-    if (win?.isMaximized()) {
-      win.unmaximize()
-    } else {
-      win?.maximize()
-    }
+    if (!win) return
+    if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
   })
 
   ipcMain.handle(IPC.WindowClose, () => {

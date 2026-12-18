@@ -1,85 +1,159 @@
-:root {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto,
-    'Helvetica Neue', sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-  --ml-bg: #f5f4f2;
-  --ml-bg-elevated: #ffffff;
-  --ml-bg-subtle: #ebe9e6;
-  --ml-text: #1c1917;
-  --ml-text-muted: rgba(28, 25, 23, 0.5);
-  --ml-text-faint: rgba(28, 25, 23, 0.3);
-  --ml-border: rgba(28, 25, 23, 0.07);
-  --ml-border-strong: rgba(28, 25, 23, 0.13);
-  --ml-shadow: 0 1px 3px rgba(28, 25, 23, 0.04), 0 4px 12px rgba(28, 25, 23, 0.03);
-  --ml-shadow-strong: 0 4px 20px rgba(28, 25, 23, 0.06), 0 16px 48px rgba(28, 25, 23, 0.04);
-  --ml-fill-soft: rgba(28, 25, 23, 0.025);
-  --ml-fill-medium: rgba(28, 25, 23, 0.055);
-  --ml-accent: #2d2a27;
-  --ml-accent-soft: rgba(28, 25, 23, 0.035);
-  --ml-accent-hover: #1a1816;
-  --ml-danger: #c9373d;
-  --ml-success: #0d9e6e;
-  --ml-info: #2563b0;
-  --ml-edge-stroke: #d4d1cc;
-  --ml-palace-accent-1: #8b6bb0;
-  --ml-palace-accent-2: #b85c8e;
+@layer base {
+  :root {
+    --background: 36 14% 95%;
+    --foreground: 24 10% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 24 10% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 24 10% 10%;
+    --primary: 24 9% 16%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 36 11% 92%;
+    --secondary-foreground: 24 10% 10%;
+    --muted: 36 11% 92%;
+    --muted-foreground: 24 5% 46%;
+    --accent: 36 11% 92%;
+    --accent-foreground: 24 10% 10%;
+    --destructive: 358 57% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 30 10% 90%;
+    --input: 30 10% 88%;
+    --ring: 24 9% 16%;
+    --radius: 0.75rem;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 24 10% 10%;
 
-  /* Floating glass surfaces (toolbars, overlays, modal panels) */
-  --ml-glass-bg: rgba(255, 255, 255, 0.72);
-  --ml-glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --ml-glass-blur: blur(16px) saturate(1.1);
-  --ml-glass-blur-strong: blur(28px) saturate(1.2);
-  --ml-glass-border: rgba(0, 0, 0, 0.07);
-  --ml-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
-  --ml-glass-shadow-lifted: 0 8px 32px rgba(28, 25, 23, 0.1), 0 24px 64px rgba(28, 25, 23, 0.12);
-  --ml-overlay-bg: rgba(28, 25, 23, 0.18);
-  --ml-overlay-blur: blur(12px) saturate(1.1);
+    /* Legacy aliases consumed by the mindmap theme layer. */
+    --ml-bg: #f5f4f2;
+    --ml-bg-elevated: #ffffff;
+    --ml-bg-subtle: #ebe9e6;
+    --ml-text: #1c1917;
+    --ml-text-muted: rgba(28, 25, 23, 0.5);
+    --ml-text-faint: rgba(28, 25, 23, 0.3);
+    --ml-border: rgba(28, 25, 23, 0.07);
+    --ml-border-strong: rgba(28, 25, 23, 0.13);
+    --ml-fill-soft: rgba(28, 25, 23, 0.025);
+    --ml-fill-medium: rgba(28, 25, 23, 0.055);
+    --ml-accent: #2d2a27;
+    --ml-accent-soft: rgba(28, 25, 23, 0.035);
+    --ml-accent-hover: #1a1816;
+    --ml-danger: #c9373d;
+    --ml-success: #0d9e6e;
+    --ml-edge-stroke: #d4d1cc;
+    --ml-glass-bg: rgba(255, 255, 255, 0.72);
+    --ml-glass-bg-strong: rgba(255, 255, 255, 0.86);
+    --ml-glass-blur: blur(16px) saturate(1.1);
+    --ml-glass-blur-strong: blur(28px) saturate(1.2);
+    --ml-glass-border: rgba(0, 0, 0, 0.07);
+    --ml-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+    --ml-glass-shadow-lifted: 0 8px 32px rgba(28, 25, 23, 0.1), 0 24px 64px rgba(28, 25, 23, 0.12);
+    --ml-overlay-bg: rgba(28, 25, 23, 0.18);
+    --ml-overlay-blur: blur(12px) saturate(1.1);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    @apply overflow-hidden bg-background font-sans text-foreground antialiased;
+    font-synthesis: none;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #root input,
+  #root textarea,
+  #root select,
+  #root [contenteditable='true'],
+  #root [contenteditable=''],
+  #root [contenteditable='plaintext-only'] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@layer utilities {
+  .window-drag {
+    -webkit-app-region: drag;
+  }
+
+  .window-no-drag {
+    -webkit-app-region: no-drag;
+  }
 }
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
+/* React Flow integration: canvas backdrop, hidden handles, edge/node animations. */
+@keyframes text-node-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
 }
 
-body {
-  overflow: hidden;
-  background: var(--ml-bg);
-  color: var(--ml-text);
+@keyframes text-node-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.88);
+    filter: blur(4px);
+  }
 }
 
-#root {
-  user-select: none;
-  -webkit-user-select: none;
+@keyframes image-node-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
 }
 
-#root input,
-#root textarea,
-#root select,
-#root [contenteditable='true'],
-#root [contenteditable=''],
-#root [contenteditable='plaintext-only'] {
-  user-select: text;
-  -webkit-user-select: text;
+@keyframes image-node-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.88);
+    filter: blur(4px);
+  }
 }
 
-/* ── Shared keyframes ──
-   One plain fade used by both the file manager backdrop and the palace modal. */
-@keyframes ml-fade-in {
+@keyframes mindmap-edge-enter {
   from {
     opacity: 0;
   }
@@ -88,83 +162,70 @@ body {
   }
 }
 
-/* ── Shared toolbar divider ──
-   The app toolbar, float toolbar and file manager toolbar draw the same 1px rule. */
-:is(.app-toolbar__divider, .float-toolbar__divider, .file-manager__action-divider) {
-  width: 1px;
-  height: 20px;
-  margin: 0 4px;
-  background: rgba(0, 0, 0, 0.08);
-  align-self: center;
+@keyframes style-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* ── Action button skeleton ──
-   Size, padding, border, colours and states stay on each component's own
-   class: the three button systems differ in all of them. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  font-weight: 600;
-  cursor: pointer;
+.react-flow {
+  background-color: var(--canvas-bg, #f5f4f2);
+  background-image: radial-gradient(
+    circle,
+    var(--canvas-dot, rgba(0, 0, 0, 0.06)) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
 }
 
-/* ── Icon button primitive ──
-   Shared by the file manager, settings modal and mindmap side panels.
-   Size, radius and transition live on the size modifiers; focus ring and
-   disabled state stay on the owning component class (their offsets differ). */
-.icon-btn {
-  align-items: center;
-  justify-content: center;
+.react-flow__edge-path {
+  shape-rendering: crispEdges;
+}
+
+.react-flow__node {
+  cursor: default;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.react-flow__handle {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
   border: none;
   background: transparent;
-  color: var(--ml-text-muted);
-  cursor: pointer;
-  padding: 0;
 }
 
-.icon-btn--md,
-.icon-btn--sm {
-  display: inline-flex;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    transform 0.1s ease;
+.mindmap-edge--enter .react-flow__edge-path {
+  animation: mindmap-edge-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--edge-enter-delay, 0s);
 }
 
-.icon-btn--md {
-  width: 36px;
-  height: 36px;
-  border-radius: 7px;
+.mindmap-edge--exiting .react-flow__edge-path {
+  transition: opacity 0.28s cubic-bezier(0.4, 0, 1, 1);
+  transition-delay: var(--edge-exit-delay, 0ms);
+  opacity: 0;
 }
 
-.icon-btn--sm {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node {
+    transition-duration: 0.01ms;
+  }
 
-.icon-btn--xs {
-  display: flex;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
+  .mindmap-edge--enter .react-flow__edge-path {
+    animation: none;
+    opacity: 1;
+  }
 
-.icon-btn:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--ml-text);
-}
-
-/* Must follow the rule above: same specificity, so source order decides */
-.icon-btn--xs:hover:not(:disabled) {
-  background: var(--ml-fill-medium);
-  color: var(--ml-text);
-}
-
-.icon-btn--md:active:not(:disabled),
-.icon-btn--sm:active:not(:disabled) {
-  transform: scale(0.94);
+  .mindmap-edge--exiting .react-flow__edge-path {
+    transition-duration: 0.01ms;
+    transition-delay: 0ms;
+    opacity: 0;
+  }
 }

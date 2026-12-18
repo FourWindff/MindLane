@@ -35,21 +35,13 @@ const defaultProps = {
   onSave: vi.fn(),
   onCenterRoot: vi.fn(),
   onToggleStylePanel: vi.fn(),
-  onToggleDocumentRefsPanel: vi.fn(),
   canAddChild: true,
   canAddSibling: true,
   canRemove: true,
   canUndo: true,
   canRedo: true,
   stylePanelOpen: false,
-  documentRefsPanelOpen: false,
-  hasDocumentRefs: false,
-  chatOpen: true,
-  capsuleExpanded: false,
-  onToggleChatOpen: vi.fn(),
-  aiReady: true,
   stylePanel: null,
-  documentRefsPanel: null,
 }
 
 describe('MindmapToolbar style panel dismissal', () => {
@@ -92,7 +84,7 @@ describe('MindmapToolbar style panel dismissal', () => {
     expect(removeEventListener).toHaveBeenCalledWith('pointerdown', pointerDown, true)
   })
 
-  it.each(['.style-panel', '[aria-label="Mindmap style"]'])(
+  it.each(['[data-style-panel]', '[aria-label="Mindmap style"]'])(
     'keeps the style panel open for interactions matching %s',
     (selector) => {
       const { onToggleStylePanel } = mount(true)
@@ -109,36 +101,13 @@ describe('MindmapToolbar style panel dismissal', () => {
     expect(addEventListener).not.toHaveBeenCalled()
   })
 
-  it('compresses the header while the capsule is expanded', () => {
-    const html = ReactDOMServer.renderToString(
-      <MindmapToolbar {...defaultProps} capsuleExpanded={true} />,
-    )
+  it('renders the core actions without AI or linked-file entries', () => {
+    const html = ReactDOMServer.renderToString(<MindmapToolbar {...defaultProps} />)
 
-    expect(html).toContain('mindmap-toolbar--capsule-expanded')
-    expect(html).toContain('aria-label="Hide chat"')
-  })
-
-  it('restores the regular header state when the chat panel is collapsed', () => {
-    const html = ReactDOMServer.renderToString(
-      <MindmapToolbar {...defaultProps} chatOpen={false} />,
-    )
-
-    expect(html).not.toContain('mindmap-toolbar--capsule-expanded')
-    expect(html).toContain('aria-label="Show chat"')
-  })
-
-  it('disables the chat entry with a red unavailable state when AI is not ready', () => {
-    const html = ReactDOMServer.renderToString(<MindmapToolbar {...defaultProps} aiReady={false} />)
-
-    expect(html).toContain('float-toolbar__btn--unavailable')
-    expect(html).toContain('disabled')
-    expect(html).toContain('Chat service unavailable')
-  })
-
-  it('keeps the chat entry usable when AI is ready', () => {
-    const html = ReactDOMServer.renderToString(<MindmapToolbar {...defaultProps} aiReady />)
-
-    expect(html).not.toContain('float-toolbar__btn--unavailable')
-    expect(html).toContain('aria-label="Hide chat"')
+    expect(html).toContain('aria-label="Undo"')
+    expect(html).toContain('aria-label="Save"')
+    expect(html).toContain('aria-label="Mindmap style"')
+    expect(html).not.toContain('Show chat')
+    expect(html).not.toContain('Linked files')
   })
 })

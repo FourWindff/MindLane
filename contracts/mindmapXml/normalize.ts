@@ -1,16 +1,13 @@
 /**
- * Tolerant-HTML-parser preprocessing: self-closing tag expansion + raw `<`
- * detection in text.
+ * Tolerant-XML preprocessor: self-closing tag expansion + structural checks.
  *
- * Tolerant HTML parsers (browser DOMParser('text/html') / main-process linkedom)
- * treat a custom tag's `/>` as ordinary attribute characters — `<node id="a" />`
- * gets swallowed into `<node id="a">` and every following sibling becomes its
- * subtree. So before parsing an AI fragment, normalize: every self-closing
- * non-void tag expands to an open/close pair (verified to match linkedom and
- * browser behavior).
+ * Tolerant HTML parsers (browser DOMParser / linkedom) treat a custom tag's
+ * `/>` as ordinary attribute characters — `<node id="a" />` gets swallowed
+ * into `<node id="a">` and every following sibling becomes its subtree. Files
+ * written by the editor use self-closing node tags, so normalize: every
+ * self-closing non-void tag expands to an open/close pair before parsing.
  */
 
-/** HTML void elements: they may legitimately self-close and are not expanded. */
 const VOID_TAGS = new Set([
   'area',
   'base',
@@ -30,45 +27,13 @@ const VOID_TAGS = new Set([
 
 const SELF_CLOSING_RE = /<([A-Za-z][A-Za-z0-9_-]*)((?:"[^"]*"|'[^']*'|[^"'>])*?)\s*\/\s*>/g
 
-/**
- * Expand a self-closing non-void tag `<tag … />` into `<tag …></tag>`.
- * Comments/CDATA/processing instructions are untouched (they do not start with
- * `<letter`).
- */
+/** Expand a self-closing non-void tag `<tag … />` into `<tag …></tag>`. */
 export function normalizeSelfClosingTags(xml: string): string {
   return xml.replace(SELF_CLOSING_RE, (match, tag: string, attrs: string) => {
     const lower = tag.toLowerCase()
     if (VOID_TAGS.has(lower)) return match
     return `<${tag}${attrs}></${tag}>`
   })
-}
-
-const ATTR_VALUE_RE = /(?:^|\s)([A-Za-z_:][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')/g
-
-const VALID_ENTITY_RE = /^&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/
-
-/**
- * Detect a raw `<` or `&` inside attribute values (a common AI trap: an
- * unescaped `content="a<b"`). A tolerant HTML parser swallows the content as a
- * new tag and reports no parse error — so raw text must be checked, and a hit
- * returns the `text_unescaped` error code instead of a parse failure.
- *
- * @returns A location description of the unescaped fragment on a hit, else null.
- */
-export function findUnescapedInAttrValues(xml: string): string | null {
-  let match: RegExpExecArray | null
-  ATTR_VALUE_RE.lastIndex = 0
-  while ((match = ATTR_VALUE_RE.exec(xml)) !== null) {
-    const value = match[3] ?? match[4] ?? ''
-    for (let i = 0; i < value.length; i++) {
-      const ch = value[i]!
-      if (ch === '<') return `Attribute value contains an unescaped '<' (fragment ${match[1]})`
-      if (ch === '&' && !VALID_ENTITY_RE.test(value.slice(i))) {
-        return `Attribute value contains an unescaped '&' (fragment ${match[1]})`
-      }
-    }
-  }
-  return null
 }
 
 /**

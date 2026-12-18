@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { cn } from '@/lib/utils'
 
 export type MenuItem = {
   label: string
@@ -20,13 +21,13 @@ type ContextMenuProps = {
   y: number
   items: MenuEntry[]
   onClose: () => void
-  /** Root class name; children use its BEM suffixes (`__item` / `__sep` / `__item--<modifier>`). */
-  className: string
+  /** Extra root class name kept for caller-specific tuning. */
+  className?: string
   ariaLabel: string
 }
 
 /** Clamp a desired position so the menu keeps `margin` px away from every viewport edge. */
-// eslint-disable-next-line react-refresh/only-export-components -- exported for its unit test; the only cost is a full-page HMR refresh
+// eslint-disable-next-line react-refresh/only-export-components -- exported for its unit test
 export function clampToViewport(
   x: number,
   y: number,
@@ -47,9 +48,6 @@ export function clampToViewport(
 export function ContextMenu({ x, y, items, onClose, className, ariaLabel }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
 
-  // The raw pointer position renders first; measuring before paint keeps the menu
-  // inside the viewport without a second render or a visible jump. offsetWidth/Height,
-  // not getBoundingClientRect: the open animation scales, and a rect would measure it.
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!menu) return
@@ -82,19 +80,27 @@ export function ContextMenu({ x, y, items, onClose, className, ariaLabel }: Cont
   return createPortal(
     <div
       ref={menuRef}
-      className={className}
+      className={cn(
+        'fixed z-[1000] flex min-w-[170px] animate-menu-in flex-col rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-glass',
+        className,
+      )}
       style={{ left: x, top: y }}
       role="menu"
       aria-label={ariaLabel}
     >
       {items.map((item, i) =>
         item === 'separator' ? (
-          <div key={`sep-${i}`} className={`${className}__sep`} role="separator" />
+          <div key={`sep-${i}`} className="-mx-1 my-1 h-px bg-border" role="separator" />
         ) : (
           <button
             key={item.label}
             type="button"
-            className={`${className}__item${item.modifier ? ` ${className}__item--${item.modifier}` : ''}`}
+            className={cn(
+              'flex w-full items-center rounded-lg px-3 py-1.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40',
+              item.modifier === 'danger' && 'text-destructive hover:bg-destructive/10',
+              item.modifier === 'accent' && 'font-medium',
+              item.modifier === 'muted' && 'text-muted-foreground',
+            )}
             role="menuitem"
             onClick={() => {
               item.onClick()

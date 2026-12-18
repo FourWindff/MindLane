@@ -184,7 +184,7 @@ const COMBOS = [
 ]
 
 describe('mindmap shortcut table', () => {
-  function buildTable(enabled: () => boolean = () => true) {
+  function buildTable() {
     const spies = {
       addChild: vi.fn(),
       addSibling: vi.fn(),
@@ -204,7 +204,6 @@ describe('mindmap shortcut table', () => {
       controller: spies as unknown as MindmapOperationController,
       selectedId: 'n1',
       canAddSibling: true,
-      enabled,
       save,
     })
     registered.push(
@@ -232,12 +231,5 @@ describe('mindmap shortcut table', () => {
         label,
       ).toEqual([action])
     }
-  })
-
-  it('disables the whole table while the AI streams', () => {
-    const { spies } = buildTable(() => false)
-    const event = keyEvent('Enter', { modifiers: { meta: true } })
-    expect(shortcutRegistry.dispatch(event as unknown as KeyboardEvent)).toBe(false)
-    expect(spies.addChild).not.toHaveBeenCalled()
   })
 })

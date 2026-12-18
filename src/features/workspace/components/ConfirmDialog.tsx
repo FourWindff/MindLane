@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { Modal } from '@/shared/components/Modal'
+import { Button } from '@/components/ui/button'
 
 interface ConfirmDialogProps {
   title: string
@@ -21,23 +22,31 @@ export function ConfirmDialog({
   const titleId = useId()
 
   return (
-    <Modal labelledBy={titleId} onCancel={onCancel} onSubmit={onConfirm}>
-      <div className="workspace-modal__label">Confirm action</div>
-      <h2 id={titleId} className="workspace-modal__title">
+    <Modal
+      labelledBy={titleId}
+      onCancel={onCancel}
+      onSubmit={onConfirm}
+      panelClassName="gap-4 rounded-[18px] p-6"
+    >
+      <div className="text-xs font-medium tracking-wide text-muted-foreground/70">
+        Confirm action
+      </div>
+      <h2 id={titleId} className="text-xl font-semibold tracking-tight">
         {title}
       </h2>
-      <p className="workspace-modal__subtitle">{message}</p>
-      <div className="workspace-modal__actions">
-        <button type="button" className="workspace-home__action" onClick={onCancel}>
+      <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
+      <div className="flex justify-end gap-2.5 pt-1">
+        <Button type="button" variant="outline" className="rounded-full px-4" onClick={onCancel}>
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={`workspace-home__action ${danger ? 'workspace-home__action--danger' : 'workspace-home__action--primary'}`}
+          variant={danger ? 'destructive' : 'default'}
+          className="rounded-full px-4"
           onClick={onConfirm}
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Modal>
   )

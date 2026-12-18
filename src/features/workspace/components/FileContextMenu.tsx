@@ -45,14 +45,5 @@ export function FileContextMenu({ x, y, entry, onAction, onClose }: FileContextM
     modifier: item.danger ? 'danger' : undefined,
   }))
 
-  return (
-    <ContextMenu
-      x={x}
-      y={y}
-      className="context-menu"
-      ariaLabel="File menu"
-      items={items}
-      onClose={onClose}
-    />
-  )
+  return <ContextMenu x={x} y={y} ariaLabel="File menu" items={items} onClose={onClose} />
 }

@@ -22,9 +22,6 @@ export default defineConfig({
               external: (id) => {
                 if (id.startsWith('node:') || id === 'electron') return true
                 const nativeOrProblematic = [
-                  'better-sqlite3',
-                  'pdf-parse',
-                  'officeparser',
                   // linkedom's optional dependency canvas cannot be statically resolved by Rollup
                   // (try/catch require), so the main process can resolve it at runtime from node_modules
                   'linkedom',

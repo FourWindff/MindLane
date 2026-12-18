@@ -5,12 +5,8 @@ import { isWithinWorkspace } from './paths.js'
 import { fail } from './ipcResult.js'
 import { isMindLaneFile } from './constants.js'
 import type { IpcResult, WorkspaceState } from './types.js'
-import type { AppState } from './appState.js'
-import type { InternalStateStore } from '../store/internalStore.js'
-import { logger } from '../shared/logger.js'
 
 export const DEFAULT_WORKSPACE_STATE: WorkspaceState = {
-  workspaceUuid: '',
   lastOpenedFilePath: null,
 }
 
@@ -25,17 +21,6 @@ const MINDLANE_DIR = '.mindlane'
 export class Workspace {
   private writeQueue = new Map<string, Promise<void>>()
 
-  constructor(
-    private readonly appState?: AppState,
-    /**
-     * The file identity index (path per fileUuid) lives in the internal state
-     * store, never in `state.json`: rename/move is one UPDATE, delete clears the
-     * row, and nothing reconstructs it from the filesystem. Null when the state
-     * store is unavailable (AI degraded), which only costs the capsule bar.
-     */
-    private readonly stateStore?: InternalStateStore,
-  ) {}
-
   private statePath(workspacePath: string): string {
     return path.join(workspacePath, MINDLANE_DIR, STATE_FILE)
   }
@@ -43,28 +28,11 @@ export class Workspace {
   async load(workspacePath: string): Promise<IpcResult<WorkspaceState>> {
     const pending = this.writeQueue.get(workspacePath)
     if (pending) await pending
-
-    const result = await this.loadFromDisk(workspacePath)
-    if (!result.ok) return result
-    if (!this.appState && result.data.workspaceUuid) return result
-    return this.initializeIdentity(workspacePath, result.data)
+    return this.loadFromDisk(workspacePath)
   }
 
-  /** Record the last opened file; its identity path is a separate store row. */
-  async openFile(
-    workspacePath: string,
-    filePath: string,
-    fileUuid?: string,
-  ): Promise<IpcResult<void>> {
-    if (fileUuid) {
-      const state = await this.load(workspacePath)
-      if (state.ok && state.data.workspaceUuid) {
-        const workspaceUuid = state.data.workspaceUuid
-        this.writeIdentity('record opened file', (store) =>
-          store.setFilePath(workspaceUuid, fileUuid, filePath),
-        )
-      }
-    }
+  /** Record the last opened file. */
+  async openFile(workspacePath: string, filePath: string): Promise<IpcResult<void>> {
     return this.saveState(workspacePath, async () => ({ lastOpenedFilePath: filePath }))
   }
 
@@ -72,42 +40,6 @@ export class Workspace {
     return this.saveState(workspacePath, async () => ({
       lastOpenedFilePath: null,
     }))
-  }
-
-  /**
-   * Rename/move: re-point the path index in one UPDATE. The fileUuid does not
-   * change, so sessions and the active-session mapping follow automatically.
-   */
-  moveFilePath(oldPath: string, newPath: string): void {
-    const resolvedOldPath = path.resolve(oldPath)
-    const resolvedNewPath = path.resolve(newPath)
-    this.writeIdentity('move path', (store) => store.moveFilePath(resolvedOldPath, resolvedNewPath))
-  }
-
-  /**
-   * Delete: drop the identity row and the active-session mapping at the removed
-   * path (a file, or every file inside a deleted folder). Session data stays.
-   */
-  deleteFileIdentitiesAtPath(targetPath: string): void {
-    const resolvedTargetPath = path.resolve(targetPath)
-    this.writeIdentity('delete identity', (store) =>
-      store.deleteFileIdentitiesAtPath(resolvedTargetPath),
-    )
-  }
-
-  /**
-   * Run one identity write. A database failure is logged and never turns a
-   * successful file operation into a failed one; the path is not repaired
-   * afterwards because the store is the only source.
-   */
-  private writeIdentity(operation: string, action: (store: InternalStateStore) => void): void {
-    const store = this.stateStore
-    if (!store) return
-    try {
-      action(store)
-    } catch (error) {
-      logger.warn('[Workspace] file identity write failed (%s):', operation, error)
-    }
   }
 
   /**
@@ -166,7 +98,6 @@ export class Workspace {
         )
         const corrected = lastOpenedFilePath !== rawLastOpenedFilePath
         const merged: WorkspaceState = {
-          workspaceUuid: typeof parsed.workspaceUuid === 'string' ? parsed.workspaceUuid : '',
           lastOpenedFilePath,
         }
         if (corrected) {
@@ -178,28 +109,6 @@ export class Workspace {
       // fall through to defaults
     }
     return { ok: true, data: { ...DEFAULT_WORKSPACE_STATE } }
-  }
-
-  private async initializeIdentity(
-    workspacePath: string,
-    state: WorkspaceState,
-  ): Promise<IpcResult<WorkspaceState>> {
-    try {
-      const statePath = this.statePath(workspacePath)
-      const candidateUuid = state.workspaceUuid || undefined
-      const workspaceUuid = this.appState
-        ? await this.appState.claimWorkspaceUuid(workspacePath, candidateUuid)
-        : (candidateUuid ?? crypto.randomUUID())
-      // The identity already on disk needs no rewrite: `load` is called on every
-      // file switch, and `claimWorkspaceUuid` skipped its own write here too.
-      if (workspaceUuid === state.workspaceUuid) return { ok: true, data: state }
-      const next = { ...state, workspaceUuid }
-      await fs.promises.mkdir(path.dirname(statePath), { recursive: true })
-      await atomicWrite(statePath, JSON.stringify(next, null, 2))
-      return { ok: true, data: next }
-    } catch (error) {
-      return fail(error)
-    }
   }
 
   private resolveLastOpenedFilePath(

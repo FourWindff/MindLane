@@ -4,13 +4,8 @@
  * ride along (they are never serialized; see the node descriptors).
  */
 
-import type { PalaceStationPayload } from './palace.js'
-
 export type TextNodeData = {
   label: string
-  palaceId?: string
-  pageRange?: string
-  summary?: string
   /** Generic collapse flag: collapses the whole subtree after this node; expanded by default, display-only */
   collapsed?: boolean
   /** Root-only, bilateral layout: collapse the root's left branch (direct left children and their subtrees); expanded by default */
@@ -18,8 +13,6 @@ export type TextNodeData = {
   /** Root-only, bilateral layout: collapse the root's right branch (direct right children and their subtrees); expanded by default */
   rightCollapsed?: boolean
   justAdded?: boolean
-  /** Agent write-path cascade enter delay (ms); present iff the node came from an agent write tool. Transient, never persisted. */
-  cascadeDelay?: number
   exiting?: boolean
   /** Reverse-cascade exit delay (ms); leaves exit first, parent last. Transient, never persisted. */
   exitingDelay?: number
@@ -28,7 +21,6 @@ export type TextNodeData = {
   /** Glide origin (old position); the view derives the transition offset from it. Transient, never persisted. */
   glideFrom?: { x: number; y: number }
   editing?: boolean
-  processing?: boolean
   /** Depth of the node in the tree: 0=root node, 1=root's direct child, and so on. Written by the layout algorithm. */
   depth?: number
   /** Index of the owning branch (inherited from the subtree of the root's n-th child). -1 for the root node. Written by the layout algorithm. */
@@ -52,22 +44,3 @@ export type ImageNodeData = {
   branchIndex?: number
   side?: 'left' | 'right'
 }
-
-export type PalaceNodeData = {
-  label: string
-  /** Embedded artwork asset id (<assets> section); absent = a palace without artwork */
-  assetId?: string
-  /** Migration-only fallback for old files whose artwork download failed; new nodes never store it */
-  imageUrl?: string
-  stations: PalaceStation[]
-  sourceNodeIds: string[]
-  expanded?: boolean
-  generating?: boolean
-  /** Live manual-run stage label (transient, never persisted). */
-  runStage?: string
-  /** Manual run stopped or failed: the node keeps its placeholder and offers Resume. */
-  runStopped?: boolean
-}
-
-/** Palace stations are the landing payload's stations — the node stores that payload. */
-export type PalaceStation = PalaceStationPayload

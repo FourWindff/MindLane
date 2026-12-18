@@ -31,11 +31,11 @@ describe('StylePanel color tab', () => {
       expect(buttonMatch, `expected button for ${cs.label}`).toBeTruthy()
       const buttonHtml = buttonMatch![1]
 
-      const bars = [...buttonHtml.matchAll(/class="style-panel__swatch-bar"/g)]
+      const bars = [...buttonHtml.matchAll(/data-swatch-bar/g)]
       expect(bars.length).toBe(SCHEME_PALETTES[cs.id].branches.length)
 
       const renderedColors = [
-        ...buttonHtml.matchAll(/class="style-panel__swatch-bar" style="background:\s*([^;"]+)"/g),
+        ...buttonHtml.matchAll(/data-swatch-bar[^>]*style="background:\s*([^;"]+)"/g),
       ]
       SCHEME_PALETTES[cs.id].branches.forEach((branch, i) => {
         expect(renderedColors[i][1]).toBe(branch.depth1.nodeBg)

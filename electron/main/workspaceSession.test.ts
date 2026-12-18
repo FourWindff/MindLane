@@ -3,11 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { FileSystemService } from '../fs/index.js'
-import {
-  getWorkspaceSessionForService,
-  persistActiveSessionForService,
-} from './workspaceSession.js'
-import { openInternalStore, type InternalStateStore } from '../store/internalStore.js'
+import { getWorkspaceSessionForService } from './workspaceSession.js'
 
 vi.mock('electron', () => ({
   app: {
@@ -77,104 +73,24 @@ describe('getWorkspaceSessionForService', () => {
 
     const settings = await fsService.appState.load()
     expect(settings.lastWorkspacePath).toBe(workspacePath)
-    expect(settings.recentWorkspacePaths).toEqual([workspacePath])
   })
 
-  it('returns workspace identity and per-file active sessions from the store', async () => {
+  it('restores the last opened file from the workspace state', async () => {
     const workspacePath = path.join(tmpDir, 'workspace')
     fs.mkdirSync(workspacePath, { recursive: true })
+    const filePath = path.join(workspacePath, 'doc.mindlane')
+    fs.writeFileSync(filePath, '{}')
     await fsService.appState.update({
       lastWorkspacePath: workspacePath,
       recentWorkspacePaths: [workspacePath],
       restoreLastWorkspaceOnLaunch: true,
     })
-    const workspaceState = await fsService.workspace.load(workspacePath)
-    expect(workspaceState.ok).toBe(true)
-    if (!workspaceState.ok) return
-    const workspaceUuid = workspaceState.data.workspaceUuid
+    await fsService.workspace.openFile(workspacePath, filePath)
 
-    const store = openTestStore()
-    try {
-      store.setActiveSession(workspaceUuid, 'file-uuid', 'session-uuid')
+    const session = await getWorkspaceSessionForService(fsService)
 
-      const session = await getWorkspaceSessionForService(fsService, store)
-
-      expect(session.activeSessionIds).toEqual({ 'file-uuid': 'session-uuid' })
-    } finally {
-      store.close()
-    }
+    expect(session.workspacePath).toBe(workspacePath)
+    expect(session.lastOpenedFilePath).toBe(filePath)
+    expect(session).not.toHaveProperty('activeSessionIds')
   })
-
-  it('drops the active mapping when the session is deleted, so the next restore sees none', async () => {
-    const workspacePath = path.join(tmpDir, 'workspace')
-    fs.mkdirSync(workspacePath, { recursive: true })
-    const workspaceState = await fsService.workspace.load(workspacePath)
-    expect(workspaceState.ok).toBe(true)
-    if (!workspaceState.ok) return
-    const workspaceUuid = workspaceState.data.workspaceUuid
-
-    const store = openTestStore()
-    try {
-      store.createSession({
-        sessionId: 'session-uuid',
-        workspaceUuid,
-        fileUuid: 'file-uuid',
-        title: 'New chat',
-      })
-      store.setActiveSession(workspaceUuid, 'file-uuid', 'session-uuid')
-
-      store.deleteSession('session-uuid')
-
-      const session = await getWorkspaceSessionForService(fsService, store)
-      expect(session.activeSessionIds).toEqual({})
-    } finally {
-      store.close()
-    }
-  })
-
-  it('persists an active session to the store only', async () => {
-    const workspacePath = path.join(tmpDir, 'workspace')
-    fs.mkdirSync(workspacePath, { recursive: true })
-    const workspaceState = await fsService.workspace.load(workspacePath)
-    expect(workspaceState.ok).toBe(true)
-    if (!workspaceState.ok) return
-    const workspaceUuid = workspaceState.data.workspaceUuid
-
-    const store = openTestStore()
-    try {
-      const result = await persistActiveSessionForService(
-        fsService,
-        store,
-        workspacePath,
-        'file-uuid',
-        'session-uuid',
-      )
-
-      expect(result).toEqual({ ok: true })
-      expect(store.getActiveSession(workspaceUuid, 'file-uuid')).toBe('session-uuid')
-    } finally {
-      store.close()
-    }
-  })
-
-  it('reports an explicit error when the state store is unavailable', async () => {
-    const workspacePath = path.join(tmpDir, 'workspace')
-    fs.mkdirSync(workspacePath, { recursive: true })
-
-    const result = await persistActiveSessionForService(
-      fsService,
-      null,
-      workspacePath,
-      'file-uuid',
-      'session-uuid',
-    )
-
-    expect(result).toEqual({ ok: false, error: 'Internal state store is unavailable' })
-  })
-
-  function openTestStore(): InternalStateStore {
-    const opened = openInternalStore(path.join(tmpDir, 'state.db'))
-    if (!opened.ok) throw new Error(opened.error)
-    return opened.store
-  }
 })

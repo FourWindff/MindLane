@@ -1,5 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { Modal } from '@/shared/components/Modal'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 interface TextPromptDialogProps {
   /** Small caption at the top of the panel */
@@ -8,13 +11,9 @@ interface TextPromptDialogProps {
   subtitle?: string
   placeholder?: string
   confirmLabel?: string
-  /** Initial value of the input */
   initialValue?: string
-  /** Select the initial value on focus (renaming must select all of it) */
   selectInitial?: boolean
-  /** Extra submit condition (defaults to non-empty only); receives the trimmed value */
   canSubmit?: (value: string) => boolean
-  /** Disables both buttons while busy; Enter stops working as well */
   disabled?: boolean
   onConfirm: (value: string) => void
   onCancel: () => void
@@ -38,6 +37,7 @@ export function TextPromptDialog({
   const [value, setValue] = useState(initialValue)
   const inputRef = useRef<HTMLInputElement>(null)
   const titleId = useId()
+  const inputId = useId()
   const trimmed = value.trim()
   const canConfirm = trimmed.length > 0 && (canSubmit?.(trimmed) ?? true)
 
@@ -53,36 +53,44 @@ export function TextPromptDialog({
       initialFocusRef={inputRef}
       selectInitial={selectInitial}
       backdropClassName={backdropClassName}
+      panelClassName="gap-4 rounded-[18px] p-6"
     >
-      <div className="workspace-modal__label">{label}</div>
-      <h2 id={titleId} className="workspace-modal__title">
+      <div className="text-xs font-medium tracking-wide text-muted-foreground/70">{label}</div>
+      <h2 id={titleId} className="text-xl font-semibold tracking-tight">
         {title}
       </h2>
-      {subtitle && <p className="workspace-modal__subtitle">{subtitle}</p>}
-      <input
-        ref={inputRef}
-        className="workspace-modal__input"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        placeholder={placeholder}
-      />
-      <div className="workspace-modal__actions">
-        <button
+      {subtitle && <p className="text-sm leading-relaxed text-muted-foreground">{subtitle}</p>}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="sr-only">
+          {title}
+        </Label>
+        <Input
+          id={inputId}
+          ref={inputRef}
+          className="h-11 rounded-xl bg-muted/50 px-3.5 focus-visible:ring-2"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={placeholder}
+        />
+      </div>
+      <div className="flex justify-end gap-2.5 pt-1">
+        <Button
           type="button"
-          className="workspace-home__action"
+          variant="outline"
+          className="rounded-full px-4"
           onClick={onCancel}
           disabled={disabled}
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="workspace-home__action workspace-home__action--primary"
+          className="rounded-full px-4"
           onClick={submit}
           disabled={disabled || !canConfirm}
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Modal>
   )

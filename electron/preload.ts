@@ -1,6 +1,5 @@
 import { ipcRenderer, contextBridge } from 'electron'
 import { IPC, type MindLaneBridge } from './ipc.js'
-import type { ChatStreamEvent } from './ipc.js'
 
 const api: MindLaneBridge = {
   mindmap: {
@@ -13,19 +12,11 @@ const api: MindLaneBridge = {
       }
     },
   },
-  ai: {
-    chatStream: (payload) => ipcRenderer.invoke(IPC.AiChatStream, payload),
-    stopStream: (streamId) => ipcRenderer.invoke(IPC.AiChatStreamStop, { streamId }),
-    onStreamEvent: onChatStreamEvent,
-    getProviders: () => ipcRenderer.invoke(IPC.AiGetProviders),
-    isReady: () => ipcRenderer.invoke(IPC.AiIsReady),
-  },
   file: {
     open: () => ipcRenderer.invoke(IPC.FileOpen),
     save: (payload) => ipcRenderer.invoke(IPC.FileSave, payload),
     saveAs: (payload) => ipcRenderer.invoke(IPC.FileSaveAs, payload),
     saveThumbnail: (payload) => ipcRenderer.invoke(IPC.FileSaveThumbnail, payload),
-    selectDocument: () => ipcRenderer.invoke(IPC.FileSelectDocument),
   },
   workspace: {
     openDirectory: () => ipcRenderer.invoke(IPC.WorkspaceOpenDirectory),
@@ -33,28 +24,15 @@ const api: MindLaneBridge = {
     createFile: (payload) => ipcRenderer.invoke(IPC.WorkspaceCreateFile, payload),
     openFilePath: (payload) => ipcRenderer.invoke(IPC.WorkspaceOpenFilePath, payload),
     getSession: () => ipcRenderer.invoke(IPC.WorkspaceGetSession),
-    updateState: (payload) => ipcRenderer.invoke(IPC.WorkspaceUpdateState, payload),
     switchDirectory: (payload) => ipcRenderer.invoke(IPC.WorkspaceSwitch, payload),
     listTree: (payload) => ipcRenderer.invoke(IPC.WorkspaceListTree, payload),
     createSubfolder: (payload) => ipcRenderer.invoke(IPC.WorkspaceCreateSubfolder, payload),
     deleteItem: (payload) => ipcRenderer.invoke(IPC.WorkspaceDeleteItem, payload),
     renameItem: (payload) => ipcRenderer.invoke(IPC.WorkspaceRenameItem, payload),
   },
-  chat: {
-    listSessions: (payload) => ipcRenderer.invoke(IPC.ChatListSessions, payload),
-    listCapsuleFiles: (payload) => ipcRenderer.invoke(IPC.ChatListCapsuleFiles, payload),
-    loadSession: (payload) => ipcRenderer.invoke(IPC.ChatLoadSession, payload),
-    deleteSession: (payload) => ipcRenderer.invoke(IPC.ChatDeleteSession, payload),
-  },
   settings: {
     load: () => ipcRenderer.invoke(IPC.FileSettingsLoad),
     update: (partial) => ipcRenderer.invoke(IPC.FileSettingsUpdate, partial),
-    mcpConnect: (serverId, credentials) =>
-      ipcRenderer.invoke(IPC.McpConnect, { serverId, credentials }),
-    mcpDisconnect: (serverId) => ipcRenderer.invoke(IPC.McpDisconnect, { serverId }),
-    mcpStatus: () => ipcRenderer.invoke(IPC.McpStatus),
-    mcpAuthorizeUat: (payload) => ipcRenderer.invoke(IPC.McpAuthorizeUat, payload),
-    mcpGetCredentials: (serverId) => ipcRenderer.invoke(IPC.McpGetCredentials, { serverId }),
   },
   window: {
     minimize: () => ipcRenderer.invoke(IPC.WindowMinimize),
@@ -70,22 +48,12 @@ const api: MindLaneBridge = {
     },
   },
   shell: {
-    openDocumentRef: (doc) => ipcRenderer.invoke(IPC.ShellOpenDocumentRef, doc),
     openLogs: () => ipcRenderer.invoke(IPC.ShellOpenLogs),
     openExternal: (url) => ipcRenderer.invoke(IPC.ShellOpenExternal, { url }),
     logError: (message) => ipcRenderer.send(IPC.ShellLogError, message),
     logWarning: (message) => ipcRenderer.send(IPC.ShellLogWarning, message),
     logDebug: (message) => ipcRenderer.send(IPC.ShellLogDebug, message),
   },
-  editlog: {
-    append: (payload) => ipcRenderer.send(IPC.EditlogAppend, payload),
-  },
-}
-
-function onChatStreamEvent(callback: (event: ChatStreamEvent) => void): () => void {
-  const handler = (_event: unknown, event: ChatStreamEvent) => callback(event)
-  ipcRenderer.on(IPC.AiChatStreamEvent, handler)
-  return () => ipcRenderer.off(IPC.AiChatStreamEvent, handler)
 }
 
 contextBridge.exposeInMainWorld('mindlane', api)

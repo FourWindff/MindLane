@@ -111,58 +111,6 @@ describe('store.fileUuid', () => {
   })
 })
 
-describe('store.documentRefs', () => {
-  let store: ReturnType<typeof createMindmapStore>
-
-  beforeEach(() => {
-    store = createMindmapStore()
-    store.getState().loadFile('/test/empty.mindlane', createEmptyFile('Test'), null)
-  })
-
-  it('should persist document refs in toMindLaneFile', () => {
-    store.getState().addDocumentRef({
-      id: 'doc-1',
-      type: 'pdf',
-      source: '/tmp/source.pdf',
-      filename: 'source.pdf',
-      importedAt: '2026-05-30T00:00:00.000Z',
-      sha256: 'abc123',
-    })
-
-    const file = store.getState().toMindLaneFile()
-
-    expect(file.documents).toEqual([
-      expect.objectContaining({
-        id: 'doc-1',
-        filename: 'source.pdf',
-        sha256: 'abc123',
-      }),
-    ])
-  })
-
-  it('should replace document refs with the same id', () => {
-    store.getState().addDocumentRef({
-      id: 'doc-1',
-      type: 'pdf',
-      source: '/tmp/old.pdf',
-      filename: 'old.pdf',
-      importedAt: '2026-05-30T00:00:00.000Z',
-      sha256: 'old-hash',
-    })
-    store.getState().addDocumentRef({
-      id: 'doc-1',
-      type: 'pdf',
-      source: '/tmp/new.pdf',
-      filename: 'new.pdf',
-      importedAt: '2026-05-30T00:00:01.000Z',
-      sha256: 'new-hash',
-    })
-
-    expect(store.getState().documentRefs).toHaveLength(1)
-    expect(store.getState().documentRefs[0]!.filename).toBe('new.pdf')
-  })
-})
-
 describe('store.assets', () => {
   it('dedups by content: the same bytes reuse the same asset id', async () => {
     const store = createMindmapStore()
@@ -178,7 +126,7 @@ describe('store.assets', () => {
 })
 
 describe('store.assets (document projection)', () => {
-  it('registers a locally added asset with the document, so AI writes can reference it', async () => {
+  it('registers a locally added asset with the document', async () => {
     const store = createMindmapStore()
     const file = createEmptyFile('Assets')
     store.getState().loadFile('/test/assets.mindlane', file, null)
@@ -216,50 +164,5 @@ describe('store.assets (document projection)', () => {
     const again: MindmapDocumentState = { ...withAsset, version: withAsset.version + 1 }
     expect(store.getState().applyDocumentState(again)).toBe(true)
     expect(store.getState().assets).toEqual([pushed])
-  })
-})
-
-describe('store.viewState (landed palace)', () => {
-  it('retires the run flags, opens a landed palace and clears the selection marker', () => {
-    const store = createMindmapStore()
-    const file = createEmptyFile('Palace')
-    store.getState().loadFile('/test/palace.mindlane', file, null)
-    const current = store.getState()
-    // The manual run: a placeholder with progress, its source nodes busy.
-    store.getState().setNodeFlag('palace-1', 'generating', true)
-    store.getState().setNodeFlag('palace-1', 'runStage', 'planning-stations')
-    store.getState().setNodeFlag('source-1', 'processing', true)
-
-    const landed: MindmapDocumentState = {
-      fileUuid: current.fileUuid,
-      version: current.documentVersion + 1,
-      nodes: [
-        ...current.documentNodes,
-        {
-          id: 'palace-1',
-          type: 'palace',
-          position: { x: 0, y: 0 },
-          data: {
-            label: 'Landed',
-            stations: [{ order: 1, content: 'Station' }],
-            sourceNodeIds: ['source-1'],
-          },
-        },
-      ],
-      edges: [],
-      structureType: 'logic',
-      canUndo: true,
-      canRedo: false,
-      dirty: true,
-    }
-    expect(store.getState().applyDocumentState(landed)).toBe(true)
-
-    const palace = store.getState().nodes.find((node) => node.id === 'palace-1') as unknown as {
-      data: Record<string, unknown>
-    }
-    // The landing runs in the main process, so the view reconciles the run flags.
-    expect(palace.data.generating).toBeUndefined()
-    expect(palace.data.runStage).toBeUndefined()
-    expect(palace.data.expanded).toBe(true)
   })
 })

@@ -1,4 +1,6 @@
 import { X, FolderInput, FilePlus, FolderPlus, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 
 export function FileManagerToolbar({
   busy,
@@ -18,69 +20,75 @@ export function FileManagerToolbar({
   onClose: () => void
 }) {
   return (
-    <div className="file-manager__header-actions">
-      {/* Primary actions */}
-      <div className="file-manager__action-group">
-        <button
+    <div className="flex shrink-0 items-center gap-0.5 rounded-xl border bg-white/70 p-1 shadow-glass backdrop-blur-xl">
+      <div className="flex items-center gap-0.5">
+        <Button
           type="button"
-          className="btn file-manager__btn file-manager__btn--primary"
+          size="sm"
+          className="h-9 gap-1.5 rounded-lg px-3"
           onClick={onNewFile}
           disabled={busy || !workspacePath}
           title="New file"
         >
-          <FilePlus size={18} strokeWidth={1.5} />
+          <FilePlus className="h-[18px] w-[18px]" strokeWidth={1.5} />
           <span>File</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn file-manager__btn"
+          variant="ghost"
+          size="sm"
+          className="h-9 gap-1.5 rounded-lg px-3"
           onClick={onNewFolder}
           disabled={busy || !workspacePath}
           title="New folder"
         >
-          <FolderPlus size={18} strokeWidth={1.5} />
+          <FolderPlus className="h-[18px] w-[18px]" strokeWidth={1.5} />
           <span>Folder</span>
-        </button>
+        </Button>
       </div>
 
-      <div className="file-manager__action-divider" />
+      <Separator orientation="vertical" className="mx-1 h-5" />
 
-      {/* Secondary actions */}
-      <div className="file-manager__action-group">
-        <button
+      <div className="flex items-center gap-0.5">
+        <Button
           type="button"
-          className="icon-btn icon-btn--md file-manager__icon-btn"
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-lg text-muted-foreground"
           onClick={onRefresh}
           disabled={busy || !workspacePath}
           title="Refresh"
           aria-label="Refresh"
         >
-          <RefreshCw size={22} strokeWidth={1.5} />
-        </button>
-        <button
+          <RefreshCw className="h-[18px] w-[18px]" strokeWidth={1.5} />
+        </Button>
+        <Button
           type="button"
-          className="icon-btn icon-btn--md file-manager__icon-btn"
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-lg text-muted-foreground"
           onClick={onSwitchWorkspace}
           disabled={busy}
           title="Switch repository"
           aria-label="Switch repository"
         >
-          <FolderInput size={22} strokeWidth={1.5} />
-        </button>
+          <FolderInput className="h-[18px] w-[18px]" strokeWidth={1.5} />
+        </Button>
       </div>
 
-      <div className="file-manager__action-divider" />
+      <Separator orientation="vertical" className="mx-1 h-5" />
 
-      {/* Close */}
-      <button
+      <Button
         type="button"
-        className="icon-btn icon-btn--md file-manager__close-btn"
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 rounded-lg text-muted-foreground"
         onClick={onClose}
         title="Close"
         aria-label="Close"
       >
-        <X size={22} strokeWidth={1.5} />
-      </button>
+        <X className="h-[18px] w-[18px]" strokeWidth={1.5} />
+      </Button>
     </div>
   )
 }

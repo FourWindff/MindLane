@@ -1,9 +1,12 @@
+import { Brush, Palette, X } from 'lucide-react'
 import { useState } from 'react'
-import { Palette, Brush } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useActiveMindmapStore } from '@/features/mindmap/hooks/useActiveOpenFile'
 import { STRUCTURE_TYPES, VISUAL_VARIANTS, COLOR_SCHEMES } from '@/features/mindmap/theme/presets'
 import { SCHEME_PALETTES } from '@/features/mindmap/theme/colorPalettes'
 import type { ColorSchemeId, StructureType, VisualVariant } from '@/features/mindmap/theme/types'
+import { cn } from '@/lib/utils'
 
 type Tab = 'style' | 'color'
 
@@ -15,53 +18,58 @@ export function StylePanel({
   initialTab?: Tab
 }) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab)
-
   const style = useActiveMindmapStore((s) => s.style)
   const setStyle = useActiveMindmapStore((s) => s.setStyle)
   const { structureType, visualVariant, colorScheme } = style
 
   return (
-    <div className="style-panel" role="dialog" aria-label="Mindmap style">
-      <div className="style-panel__header">
-        <span className="style-panel__title">Mindmap style</span>
+    <div
+      data-style-panel
+      className="absolute right-1 top-[calc(100%+8px)] z-40 w-[220px] overflow-hidden rounded-xl border bg-popover shadow-glass-lifted animate-[style-panel-in_0.18s_cubic-bezier(0.22,1,0.36,1)_both]"
+      role="dialog"
+      aria-label="Mindmap style"
+    >
+      <div className="flex items-center justify-between border-b px-3 pb-2 pt-2.5">
+        <span className="text-[0.78rem] font-semibold tracking-[0.02em] text-foreground">
+          Mindmap style
+        </span>
         {onClose && (
-          <button
-            className="icon-btn icon-btn--xs style-panel__close"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-[22px] w-[22px] rounded-md text-muted-foreground"
             onClick={onClose}
             aria-label="Close style panel"
           >
-            ✕
-          </button>
+            <X className="h-3.5 w-3.5" />
+          </Button>
         )}
       </div>
 
-      {/* Tab switch: style + color tabs */}
-      <div className="style-panel__tabs" role="tablist">
-        <button
-          role="tab"
-          aria-selected={activeTab === 'style'}
-          className={`style-panel__tab ${activeTab === 'style' ? 'style-panel__tab--active' : ''}`}
-          onClick={() => setActiveTab('style')}
-        >
-          <Brush size={14} />
-          Style
-        </button>
-        <button
-          role="tab"
-          aria-selected={activeTab === 'color'}
-          className={`style-panel__tab ${activeTab === 'color' ? 'style-panel__tab--active' : ''}`}
-          onClick={() => setActiveTab('color')}
-        >
-          <Palette size={14} />
-          Color
-        </button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as Tab)}>
+        <TabsList className="grid h-auto w-full grid-cols-2 justify-stretch rounded-none border-b bg-transparent p-0">
+          <TabsTrigger
+            value="style"
+            className="gap-1 rounded-none border-b-2 border-transparent px-1.5 py-[7px] text-[0.73rem] shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+          >
+            <Brush size={14} />
+            Style
+          </TabsTrigger>
+          <TabsTrigger
+            value="color"
+            className="gap-1 rounded-none border-b-2 border-transparent px-1.5 py-[7px] text-[0.73rem] shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+          >
+            <Palette size={14} />
+            Color
+          </TabsTrigger>
+        </TabsList>
 
-      {/* ── Style panel: structure axis + visual axis chosen independently ── */}
-      {activeTab === 'style' && (
-        <div className="style-panel__section">
-          <div className="style-panel__group-label">Structure</div>
-          <div className="style-panel__style-grid">
+        <TabsContent value="style" className="m-0 flex flex-col gap-1 p-2">
+          <div className="px-0.5 pt-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+            Structure
+          </div>
+          <div className="mt-1 grid grid-cols-3 gap-1.5">
             {STRUCTURE_TYPES.map((s) => (
               <StyleOptionButton
                 key={s.id}
@@ -70,15 +78,22 @@ export function StylePanel({
                 onClick={() => setStyle({ structureType: s.id as StructureType })}
               >
                 <StructurePreview id={s.id as StructureType} active={structureType === s.id} />
-                <span className="style-panel__style-label">{s.label}</span>
+                <span
+                  className={cn(
+                    'text-center text-[0.67rem] leading-none text-muted-foreground',
+                    structureType === s.id && 'font-semibold text-primary',
+                  )}
+                >
+                  {s.label}
+                </span>
               </StyleOptionButton>
             ))}
           </div>
 
-          <div className="style-panel__group-label" style={{ marginTop: 12 }}>
+          <div className="mt-3 px-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
             Visual style
           </div>
-          <div className="style-panel__style-grid">
+          <div className="mt-1 grid grid-cols-3 gap-1.5">
             {Object.values(VISUAL_VARIANTS).map((v) => (
               <StyleOptionButton
                 key={v.id}
@@ -87,35 +102,50 @@ export function StylePanel({
                 onClick={() => setStyle({ visualVariant: v.id as VisualVariant })}
               >
                 <VariantPreview variant={v.id as VisualVariant} active={visualVariant === v.id} />
-                <span className="style-panel__style-label">{v.label}</span>
+                <span
+                  className={cn(
+                    'text-center text-[0.67rem] leading-none text-muted-foreground',
+                    visualVariant === v.id && 'font-semibold text-primary',
+                  )}
+                >
+                  {v.label}
+                </span>
               </StyleOptionButton>
             ))}
           </div>
-        </div>
-      )}
+        </TabsContent>
 
-      {/* ── Color scheme ── */}
-      {activeTab === 'color' && (
-        <div className="style-panel__section style-panel__section--colors">
+        <TabsContent value="color" className="m-0 flex flex-col gap-1 p-2.5">
           {COLOR_SCHEMES.map((cs) => (
             <button
               key={cs.id}
-              className={`style-panel__color-option ${colorScheme === cs.id ? 'style-panel__color-option--active' : ''}`}
+              type="button"
+              className={cn(
+                'flex items-center justify-between gap-2.5 rounded-lg border-[1.5px] border-transparent px-2 py-1.5 transition-colors hover:bg-muted/40',
+                colorScheme === cs.id && 'border-primary bg-primary/5',
+              )}
               onClick={() => setStyle({ colorScheme: cs.id as ColorSchemeId })}
               aria-label={cs.label}
+              aria-pressed={colorScheme === cs.id}
               title={cs.label}
             >
-              <span className="style-panel__color-label">{cs.label}</span>
+              <span
+                className={cn(
+                  'text-[0.74rem] leading-none text-foreground',
+                  colorScheme === cs.id && 'font-semibold text-primary',
+                )}
+              >
+                {cs.label}
+              </span>
               <ColorSwatch schemeId={cs.id as ColorSchemeId} />
             </button>
           ))}
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
 
-/** One option of the structure / visual grids; the preview is passed as children. */
 function StyleOptionButton({
   active,
   title,
@@ -129,9 +159,14 @@ function StyleOptionButton({
 }) {
   return (
     <button
-      className={`style-panel__style-option ${active ? 'style-panel__style-option--active' : ''}`}
+      type="button"
+      className={cn(
+        'flex flex-col items-center gap-1 rounded-lg border-[1.5px] border-transparent px-1 py-1.5 transition-colors hover:bg-muted/40',
+        active && 'border-primary bg-primary/5',
+      )}
       onClick={onClick}
       title={title}
+      aria-pressed={active}
     >
       {children}
     </button>
@@ -142,11 +177,12 @@ function ColorSwatch({ schemeId }: { schemeId: ColorSchemeId }) {
   const palette = SCHEME_PALETTES[schemeId]
 
   return (
-    <span className="style-panel__swatch">
+    <span className="flex h-[18px] w-24 shrink-0 overflow-hidden rounded border border-black/10">
       {palette.branches.map((branch, i) => (
         <span
           key={i}
-          className="style-panel__swatch-bar"
+          data-swatch-bar
+          className="flex-1"
           style={{ background: branch.depth1.nodeBg }}
         />
       ))}
@@ -154,15 +190,13 @@ function ColorSwatch({ schemeId }: { schemeId: ColorSchemeId }) {
   )
 }
 
-// ─── Structure axis preview: tree shape only (one-way vs two-way) ────────────────────
-
 function StructurePreview({ id, active }: { id: StructureType; active: boolean }) {
-  const color = active ? 'var(--ml-accent)' : 'var(--ml-text-muted)'
-  const fill = active ? 'var(--ml-accent-soft)' : 'rgba(0,0,0,0.06)'
+  const color = active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))'
+  const fill = active ? 'hsl(var(--primary) / 0.08)' : 'rgba(0,0,0,0.06)'
 
   if (id === 'mindmap') {
     return (
-      <svg className="style-panel__preview" viewBox="0 0 64 36" fill="none">
+      <svg className="h-9 w-[54px] shrink-0" viewBox="0 0 64 36" fill="none">
         <rect
           x="24"
           y="13"
@@ -220,9 +254,8 @@ function StructurePreview({ id, active }: { id: StructureType; active: boolean }
       </svg>
     )
   }
-  // logic: expands one way only
   return (
-    <svg className="style-panel__preview" viewBox="0 0 64 36" fill="none">
+    <svg className="h-9 w-[54px] shrink-0" viewBox="0 0 64 36" fill="none">
       <rect
         x="2"
         y="13"
@@ -270,15 +303,13 @@ function StructurePreview({ id, active }: { id: StructureType; active: boolean }
   )
 }
 
-// ─── Visual axis preview: node style + edge style and connection only ───────────────
-
 function VariantPreview({ variant, active }: { variant: VisualVariant; active: boolean }) {
-  const color = active ? 'var(--ml-accent)' : 'var(--ml-text-muted)'
-  const fill = active ? 'var(--ml-accent-soft)' : 'rgba(0,0,0,0.06)'
+  const color = active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))'
+  const fill = active ? 'hsl(var(--primary) / 0.08)' : 'rgba(0,0,0,0.06)'
 
   if (variant === 'card') {
     return (
-      <svg className="style-panel__preview" viewBox="0 0 64 36" fill="none">
+      <svg className="h-9 w-[54px] shrink-0" viewBox="0 0 64 36" fill="none">
         <rect
           x="2"
           y="13"
@@ -299,27 +330,23 @@ function VariantPreview({ variant, active }: { variant: VisualVariant; active: b
           stroke={color}
           strokeWidth="1"
         />
-        {/* Trunk gradient: filled shape, thick at the source and thin at the tip */}
         <path d="M20 16.5 L28 16 L36 17.3 L36 18.7 L28 19 L20 18.5 Z" fill={color} />
       </svg>
     )
   }
   if (variant === 'outline') {
     return (
-      <svg className="style-panel__preview" viewBox="0 0 64 36" fill="none">
+      <svg className="h-9 w-[54px] shrink-0" viewBox="0 0 64 36" fill="none">
         <rect x="2" y="13" width="18" height="10" rx="2" stroke={color} strokeWidth="1.3" />
         <rect x="42" y="13" width="18" height="10" rx="2" stroke={color} strokeWidth="1" />
-        {/* smooth-step polyline connecting the side midpoints */}
         <path d="M20 18 L27 18 L27 18 L34 18" stroke={color} strokeWidth="1.5" fill="none" />
       </svg>
     )
   }
-  // minimal: underlined nodes + right-angle polyline joining the bottom border
   return (
-    <svg className="style-panel__preview" viewBox="0 0 64 36" fill="none">
+    <svg className="h-9 w-[54px] shrink-0" viewBox="0 0 64 36" fill="none">
       <line x1="2" y1="18" x2="20" y2="18" stroke={color} strokeWidth="1.5" />
       <line x1="42" y1="18" x2="62" y2="18" stroke={color} strokeWidth="1.5" />
-      {/* The edge leaves the root bottom, runs sideways, then enters the child bottom */}
       <path d="M11 18 L11 23 L51.5 23 L51.5 18" stroke={color} strokeWidth="1.2" fill="none" />
     </svg>
   )

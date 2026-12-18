@@ -3,11 +3,7 @@ import { toPng } from 'html-to-image'
 import type { ReactFlowInstance } from '@xyflow/react'
 import { reportRendererError } from '@/shared/lib/reportRendererError'
 import { saveOpenFile } from '../model/saveOpenFile'
-import {
-  useActiveFileAiWriting,
-  useActiveOpenFile,
-  useActiveMindmapStore,
-} from './useActiveOpenFile'
+import { useActiveOpenFile, useActiveMindmapStore } from './useActiveOpenFile'
 import { useSettingsStore } from '@/features/settings/model/settingsStore'
 
 /**
@@ -23,7 +19,6 @@ export function useMindmapAutoSave({
   updateFilePreviewUrl: (filePath: string, previewUrl: string) => void
 }) {
   const activeInstance = useActiveOpenFile()
-  const aiBusy = useActiveFileAiWriting()
   const autoSaveIntervalMs = useSettingsStore((state) => state.autoSaveIntervalMs)
   const dirty = useActiveMindmapStore((state) => state.dirty)
   const documentVersion = useActiveMindmapStore((state) => state.documentVersion)
@@ -112,7 +107,7 @@ export function useMindmapAutoSave({
   }, [activeInstance, generateThumbnail, syncAfterFileSaved, updateFilePreviewUrl])
 
   useEffect(() => {
-    if (!hasDocumentOpen || !dirty || !filePath || aiBusy || autoSaveIntervalMs <= 0) return
+    if (!hasDocumentOpen || !dirty || !filePath || autoSaveIntervalMs <= 0) return
 
     const timer = window.setTimeout(() => {
       void save()
@@ -122,7 +117,7 @@ export function useMindmapAutoSave({
     // rejects a save (the document changed underneath it), dirty stays true but
     // no transition re-arms the timer - the version bump does, so autosave is
     // the fallback and the protocol itself never retries.
-  }, [aiBusy, autoSaveIntervalMs, dirty, documentVersion, filePath, hasDocumentOpen, save])
+  }, [autoSaveIntervalMs, dirty, documentVersion, filePath, hasDocumentOpen, save])
 
   return { save, hiddenFlowRef, hiddenRfInstanceRef }
 }

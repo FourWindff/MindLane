@@ -13,7 +13,6 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { format } from 'node:util'
-import { currentStreamId, shortStreamId } from './runContext.js'
 
 const ANSI_COLORS = {
   reset: '\x1b[0m',
@@ -54,7 +53,7 @@ export class RotatingFileSink implements LogSink {
     this.filePath = filePath
   }
 
-  /** Configured API keys, replaced literally before writing. */
+  /** Configured secrets, replaced literally before writing. */
   setSecrets(secrets: string[]): void {
     this.secrets = secrets.filter((s) => typeof s === 'string' && s.length >= MIN_SECRET_LENGTH)
   }
@@ -152,11 +151,7 @@ class Logger {
     }
   }
 
-  /** `module:shortStreamId` — streamId auto-attached from the active run context. */
   private effectiveContext(): string {
-    const streamId = currentStreamId()
-    const short = streamId ? shortStreamId(streamId) : ''
-    if (short) return this.context ? `${this.context}:${short}` : short
     return this.context
   }
 

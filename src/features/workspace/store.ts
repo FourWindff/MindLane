@@ -22,11 +22,7 @@ interface WorkspaceStore {
   createWorkspaceDirectory: (name: string) => Promise<boolean>
   switchWorkspace: (workspacePath: string) => Promise<boolean>
   openWorkspaceFile: (filePath: string) => Promise<boolean>
-  createMindLaneFile: (
-    name: string,
-    parentPath?: string,
-    options?: { uniqueName?: boolean },
-  ) => Promise<boolean>
+  createMindLaneFile: (name: string, parentPath?: string) => Promise<boolean>
   refreshWorkspaceFiles: (workspacePath?: string | null) => Promise<void>
   syncAfterFileSaved: (filePath: string) => Promise<void>
   updateFilePreviewUrl: (filePath: string, previewUrl: string) => void
@@ -317,7 +313,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     }
   },
 
-  createMindLaneFile: async (name, parentPath, options) => {
+  createMindLaneFile: async (name, parentPath) => {
     const workspacePath = get().workspacePath
     if (!workspacePath) {
       set({ lastError: 'Open a workspace first' })
@@ -332,15 +328,11 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     set({ busy: true, lastError: null })
     try {
       const data = createEmptyFile(name.trim())
-      // uniqueName: an existing name yields `name-2` instead of a failed create
-      // (the entry conversation derives the name from user input and must land).
-      const result = options?.uniqueName
-        ? await createUniqueWorkspaceFile(targetDir, name, data)
-        : await window.mindlane?.workspace.createFile({
-            workspacePath: targetDir,
-            name,
-            data,
-          })
+      const result = await window.mindlane?.workspace.createFile({
+        workspacePath: targetDir,
+        name,
+        data,
+      })
       if (!result?.ok) {
         set({ lastError: result?.error ?? 'Create failed' })
         return false

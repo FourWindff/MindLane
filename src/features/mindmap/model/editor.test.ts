@@ -185,31 +185,6 @@ describe('MindmapEditor', () => {
       vi.useRealTimers()
     })
 
-    it('agent-inserted edges drop the lingering enter class when exiting (CSS fill must not pin opacity)', async () => {
-      // Agent-inserted edges keep `mindmap-edge--enter` forever (nodes clear
-      // their marker on animationend, edges never do). If it survives onto an
-      // exiting edge, the completed enter animation (fill-mode both) pins the
-      // path at opacity 1 and the exit transition never runs: the node fades
-      // out but its edge stays — observed on agent deletes only.
-      await editor.insertFromXml(
-        `<node type="text" content="A"><node type="text" content="A1" /></node>`,
-        { parentId: 'root' },
-      )
-      const state = store.getState()
-      expect(state.edges.some((e) => e.className?.includes('mindmap-edge--enter'))).toBe(true)
-      const a = state.nodes.find((n) => (n.data as { label: string }).label === 'A')!
-
-      editor.deleteSubtree(a.id)
-
-      const exitingEdges = store
-        .getState()
-        .edges.filter((e) => e.className?.includes('mindmap-edge--exiting'))
-      expect(exitingEdges.length).toBeGreaterThan(0)
-      for (const e of exitingEdges) {
-        expect(e.className).not.toContain('mindmap-edge--enter')
-      }
-    })
-
     it('multi-level subtrees exit in reverse cascade: leaves first, parent last, batch delete stays atomic', () => {
       vi.useFakeTimers()
       const { nodeId: a } = editor.addChild(rootId(), { label: 'A' })
@@ -340,39 +315,6 @@ describe('MindmapEditor', () => {
       editor.undo()
       expect(store.getState().nodes.length).toBe(beforeNodeCount)
       expect(store.getState().canRedo).toBe(true)
-    })
-  })
-
-  describe('insertFromXml', () => {
-    it('lays out an inserted fragment in place so it never overlaps existing children', async () => {
-      const root = rootId()
-      editor.addChild(root)
-      await editor.insertFromXml(
-        '<node type="text" content="AI A"><node type="text" content="A1"/><node type="text" content="A2"/></node>',
-        { parentId: root, position: 'child' },
-      )
-
-      const snapshot = (): string[] =>
-        store
-          .getState()
-          .nodes.map((n) => `${n.id}:${n.position.x},${n.position.y}`)
-          .sort()
-
-      // The insert must already be in its final layout: a later reflow (the
-      // dimensions-driven one that only arrives once an AI stream ends and the
-      // canvas re-enables) changes nothing, so the map is correct mid-stream.
-      const asInserted = snapshot()
-      editor.reflow()
-      expect(snapshot()).toEqual(asInserted)
-
-      // The fragment no longer stacks on the parent's existing first child.
-      const rootChildren = store
-        .getState()
-        .nodes.filter((n) =>
-          store.getState().edges.some((e) => e.source === root && e.target === n.id),
-        )
-      const childYs = rootChildren.map((n) => n.position.y)
-      expect(new Set(childYs).size).toBe(rootChildren.length)
     })
   })
 

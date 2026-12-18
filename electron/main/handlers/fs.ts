@@ -1,32 +1,12 @@
 import { dialog, ipcMain } from 'electron'
-import fs from 'node:fs'
 import path from 'node:path'
-import crypto from 'node:crypto'
 import type { MindLaneFile } from '../../../contracts/fileFormat.js'
 import { IPC } from '../../ipc.js'
-import { detectDocumentType, documentTypeByExtension } from '../documentType.js'
-import {
-  getWorkspaceSessionForService,
-  persistActiveSessionForService,
-} from '../workspaceSession.js'
+import { getWorkspaceSessionForService } from '../workspaceSession.js'
 import type { HandlerContext } from './context.js'
 import { isWithinWorkspace } from '../../fs/paths.js'
 
-/** Extensions the open dialog offers: the same set `detectDocumentType` accepts, without the dot. */
-const DOCUMENT_EXTENSIONS = Object.keys(documentTypeByExtension).map((extension) =>
-  extension.slice(1),
-)
-
-async function fileSha256(filePath: string): Promise<string> {
-  const buffer = await fs.promises.readFile(filePath)
-  return crypto.createHash('sha256').update(buffer).digest('hex')
-}
-
-async function syncWorkspaceFromFile(
-  ctx: HandlerContext,
-  filePath: string,
-  data?: MindLaneFile,
-): Promise<void> {
+async function syncWorkspaceFromFile(ctx: HandlerContext, filePath: string): Promise<void> {
   const settings = await ctx.fsService.appState.load()
 
   const currentWorkspace = settings.lastWorkspacePath
@@ -37,9 +17,7 @@ async function syncWorkspaceFromFile(
   const workspacePath = fileIsInCurrentWorkspace ? currentWorkspace : path.dirname(filePath)
 
   await ctx.fsService.appState.switchWorkspace(workspacePath).catch(() => {})
-  await ctx.fsService.workspace
-    .openFile(workspacePath, filePath, data?.metadata?.fileUuid)
-    .catch(() => {})
+  await ctx.fsService.workspace.openFile(workspacePath, filePath).catch(() => {})
 }
 
 export function registerFsHandlers(ctx: HandlerContext): void {
@@ -51,7 +29,7 @@ export function registerFsHandlers(ctx: HandlerContext): void {
       defaultPath: settings.lastWorkspacePath ?? undefined,
     })
     if (result.ok) {
-      await syncWorkspaceFromFile(ctx, result.data.filePath, result.data.data)
+      await syncWorkspaceFromFile(ctx, result.data.filePath)
     }
     return result
   })
@@ -61,7 +39,7 @@ export function registerFsHandlers(ctx: HandlerContext): void {
     const data = payload.data as MindLaneFile
     const result = await ctx.fsService.project.save(payload.filePath, data, ctx.getWindow()!)
     if (result.ok) {
-      await syncWorkspaceFromFile(ctx, result.data.filePath, result.data.data)
+      await syncWorkspaceFromFile(ctx, result.data.filePath)
     }
     return result
   })
@@ -74,7 +52,7 @@ export function registerFsHandlers(ctx: HandlerContext): void {
       defaultDirectory: settings.lastWorkspacePath,
     })
     if (result.ok) {
-      await syncWorkspaceFromFile(ctx, result.data.filePath, result.data.data)
+      await syncWorkspaceFromFile(ctx, result.data.filePath)
     }
     return result
   })
@@ -90,43 +68,6 @@ export function registerFsHandlers(ctx: HandlerContext): void {
       }
     },
   )
-
-  ipcMain.handle(IPC.FileSelectDocument, async () => {
-    const win = ctx.getWindow()
-    if (!win) return { ok: false, error: 'No window' }
-
-    const result = await dialog.showOpenDialog(win, {
-      properties: ['openFile'],
-      filters: [{ name: 'Documents', extensions: DOCUMENT_EXTENSIONS }],
-    })
-
-    if (result.canceled || result.filePaths.length === 0) {
-      return { ok: false, error: 'User cancelled' }
-    }
-
-    const filePath = result.filePaths[0]
-    try {
-      const type = detectDocumentType(filePath)
-      const stats = await fs.promises.stat(filePath)
-      const hash = await fileSha256(filePath)
-      return {
-        ok: true,
-        data: {
-          path: filePath,
-          name: path.basename(filePath),
-          size: stats.size,
-          mtimeMs: stats.mtimeMs,
-          sha256: hash,
-          type: type!,
-        },
-      }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Failed to read file info',
-      }
-    }
-  })
 
   // -- Workspace operations --
   ipcMain.handle(IPC.WorkspaceOpenDirectory, async () => {
@@ -181,7 +122,7 @@ export function registerFsHandlers(ctx: HandlerContext): void {
         data,
       )
       if (!result.ok) return result
-      await syncWorkspaceFromFile(ctx, result.data.filePath, result.data.data)
+      await syncWorkspaceFromFile(ctx, result.data.filePath)
       return result
     },
   )
@@ -189,38 +130,14 @@ export function registerFsHandlers(ctx: HandlerContext): void {
   ipcMain.handle(IPC.WorkspaceOpenFilePath, async (_e, payload: { filePath: string }) => {
     const result = await ctx.fsService.project.loadFromPath(payload.filePath)
     if (result.ok) {
-      await syncWorkspaceFromFile(ctx, result.data.filePath, result.data.data)
+      await syncWorkspaceFromFile(ctx, result.data.filePath)
     }
     return result
   })
 
   ipcMain.handle(IPC.WorkspaceGetSession, async () => {
-    return getWorkspaceSessionForService(ctx.fsService, ctx.stateStore)
+    return getWorkspaceSessionForService(ctx.fsService)
   })
-
-  ipcMain.handle(
-    IPC.WorkspaceUpdateState,
-    async (
-      _e,
-      payload: {
-        workspacePath: string
-        activeSession?: { fileUuid: string; sessionId: string }
-      },
-    ) => {
-      const activeSession = payload.activeSession
-      if (activeSession !== undefined) {
-        const result = await persistActiveSessionForService(
-          ctx.fsService,
-          ctx.stateStore,
-          payload.workspacePath,
-          activeSession.fileUuid,
-          activeSession.sessionId,
-        )
-        if (!result.ok) return result
-      }
-      return { ok: true }
-    },
-  )
 
   ipcMain.handle(IPC.WorkspaceSwitch, async (_e, payload: { workspacePath: string }) => {
     const workspacePath = path.resolve(payload.workspacePath)
@@ -257,10 +174,6 @@ export function registerFsHandlers(ctx: HandlerContext): void {
       if (!result.ok) return result
       // Clean up the thumbnail
       await ctx.fsService.thumbnails.delete(payload.targetPath).catch(() => {})
-      // Drop the identity row and active-session mapping at the deleted path
-      // (files and folders are moved to the trash, so the path is invalid
-      // immediately). Session data is retained.
-      ctx.fsService.workspace.deleteFileIdentitiesAtPath(payload.targetPath)
       return { ok: true }
     },
   )
@@ -274,8 +187,6 @@ export function registerFsHandlers(ctx: HandlerContext): void {
         payload.workspacePath,
       )
       if (!result.ok) return result
-      // The fileUuid is stable: the new name is one UPDATE on its path row.
-      ctx.fsService.workspace.moveFilePath(payload.oldPath, result.data)
       return { ok: true, data: { newPath: result.data } }
     },
   )

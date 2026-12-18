@@ -1,10 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 
 /**
- * View-layer hooks for the agent write-path animation: prefers-reduced-motion
- * detection and the move glide transition. Pure presentation (never touches the
- * editor or history); kept in a separate file from the particle components so
- * each file exports only hooks or only components (react-refresh rule).
+ * View-layer hooks for motion: prefers-reduced-motion detection and the move
+ * glide transition. Pure presentation (never touches the editor or history).
  */
 
 export function usePrefersReducedMotion(): boolean {

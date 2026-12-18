@@ -1,59 +1,71 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
 import type { ReactElement } from 'react'
-import { describe, expect, it } from 'vitest'
-import ReactDOMServer from 'react-dom/server'
-import { parseHTML } from 'linkedom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Modal } from './Modal'
 import { TextPromptDialog } from '@/features/workspace/components/TextPromptDialog'
 
-/** The test environment has no DOM: hand the server markup to linkedom for parsing before asserting. */
-function render(element: ReactElement) {
-  const { document } = parseHTML(
-    `<html><body>${ReactDOMServer.renderToStaticMarkup(element)}</body></html>`,
-  )
-  return document
+let container: HTMLDivElement
+let root: Root
+
+function render(element: ReactElement): HTMLDivElement {
+  act(() => {
+    root.render(element)
+  })
+  return container
 }
 
 const noop = () => {}
 
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
 describe('Modal', () => {
-  it('renders a labelled dialog inside a presentation backdrop', () => {
-    const doc = render(
+  it('renders a labelled dialog with the expected modal semantics', () => {
+    render(
       <Modal labelledBy="head" onCancel={noop} onSubmit={noop}>
         <h2 id="head">Title</h2>
       </Modal>,
     )
 
-    const backdrop = doc.querySelector('[role="presentation"]')
-    const dialog = doc.querySelector('[role="dialog"]')
-    expect(backdrop?.className).toBe('workspace-modal-backdrop')
-    expect(dialog?.parentElement).toBe(backdrop)
-    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog).toBeTruthy()
     expect(dialog?.getAttribute('aria-labelledby')).toBe('head')
-    expect(doc.querySelector('h2')?.getAttribute('id')).toBe('head')
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(document.getElementById('head')?.textContent).toBe('Title')
   })
 
-  it('lets the caller swap both shells', () => {
-    const doc = render(
+  it('lets the caller add overlay and panel classes', () => {
+    render(
       <Modal
         labelledBy="head"
         onCancel={noop}
-        backdropClassName="workspace-modal-backdrop workspace-home__modal-backdrop"
-        panelClassName="workspace-home__panel"
+        backdropClassName="test-backdrop"
+        panelClassName="test-panel"
       >
         <h2 id="head">Title</h2>
       </Modal>,
     )
 
-    expect(doc.querySelector('[role="presentation"]')?.className).toBe(
-      'workspace-modal-backdrop workspace-home__modal-backdrop',
-    )
-    expect(doc.querySelector('[role="dialog"]')?.className).toBe('workspace-home__panel')
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.className).toContain('test-panel')
+    expect(document.querySelector('.test-backdrop')).toBeTruthy()
   })
 })
 
 describe('TextPromptDialog', () => {
   function renderPrompt(props: Partial<Parameters<typeof TextPromptDialog>[0]> = {}) {
-    const doc = render(
+    render(
       <TextPromptDialog
         label="New file"
         title="File name"
@@ -62,9 +74,9 @@ describe('TextPromptDialog', () => {
         {...props}
       />,
     )
-    const dialog = doc.querySelector('[role="dialog"]')
+    const dialog = document.querySelector('[role="dialog"]')
     const buttons = Array.from(dialog?.querySelectorAll('button') ?? [])
-    return { doc, dialog, buttons, confirm: buttons[1] }
+    return { dialog, buttons, confirm: buttons[buttons.length - 1] }
   }
 
   it('labels the dialog by its title and forwards the prompt fields', () => {
@@ -75,34 +87,48 @@ describe('TextPromptDialog', () => {
       initialValue: 'Initial value',
     })
 
-    const title = dialog?.querySelector('.workspace-modal__title')
+    const title = dialog?.querySelector('h2')
     expect(dialog?.getAttribute('aria-labelledby')).toBe(title?.getAttribute('id'))
-    expect(dialog?.querySelector('.workspace-modal__label')?.textContent).toBe('New file')
+    expect(dialog?.textContent).toContain('New file')
     expect(title?.textContent).toBe('File name')
-    expect(dialog?.querySelector('.workspace-modal__subtitle')?.textContent).toBe('Description')
+    expect(dialog?.textContent).toContain('Description')
 
     const input = dialog?.querySelector('input')
     expect(input?.getAttribute('placeholder')).toBe("e.g. Today's summary")
-    expect(input?.getAttribute('value')).toBe('Initial value')
+    expect(input?.value).toBe('Initial value')
     expect(confirm?.textContent).toBe('Create file')
     expect(confirm?.hasAttribute('disabled')).toBe(false)
   })
 
   it('disables confirm for an empty value, a rejected value or a busy dialog', () => {
     expect(renderPrompt({ initialValue: '  ' }).confirm?.hasAttribute('disabled')).toBe(true)
+    act(() => root.unmount())
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
     expect(
       renderPrompt({
         initialValue: 'duplicate',
         canSubmit: (value) => value !== 'duplicate',
       }).confirm?.hasAttribute('disabled'),
     ).toBe(true)
+    act(() => root.unmount())
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
     expect(
       renderPrompt({
         initialValue: 'new name',
         canSubmit: (value) => value !== 'duplicate',
       }).confirm?.hasAttribute('disabled'),
     ).toBe(false)
+    act(() => root.unmount())
 
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
     const busy = renderPrompt({ initialValue: 'new name', disabled: true })
     expect(busy.buttons.map((button) => button.hasAttribute('disabled'))).toEqual([true, true])
   })

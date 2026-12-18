@@ -5,8 +5,6 @@ type MindmapShortcutContext = {
   controller: MindmapOperationController
   selectedId: string | null
   canAddSibling: boolean
-  /** Table-level switch: the whole group is disabled while AI is streaming */
-  enabled: () => boolean
   save: () => Promise<void>
 }
 
@@ -19,32 +17,28 @@ export function shortcutRows({
   controller,
   selectedId,
   canAddSibling,
-  enabled,
   save,
 }: MindmapShortcutContext): ShortcutRow[] {
-  const base = { enabled }
   return [
-    ['mindmap.addChild', 'mod+enter', 'Add child topic', controller.addChild, base],
+    ['mindmap.addChild', 'mod+enter', 'Add child topic', controller.addChild],
     [
       'mindmap.addSibling',
       'mod+shift+enter',
       'Add sibling topic',
       () => controller.addSibling(),
-      { enabled: () => enabled() && canAddSibling },
+      { enabled: () => canAddSibling },
     ],
     [
       'mindmap.delete',
       'delete',
       'Delete the selected node (with its subtree)',
       controller.removeSelected,
-      base,
     ],
     [
       'mindmap.backspace',
       'backspace',
       'Delete the selected node (with its subtree)',
       controller.removeSelected,
-      base,
     ],
     [
       'mindmap.edit',
@@ -53,34 +47,25 @@ export function shortcutRows({
       () => {
         if (selectedId) controller.startEditing(selectedId)
       },
-      base,
     ],
-    ['mindmap.reset', 'mod+shift+r', 'Reset to the sample mindmap', controller.reset, base],
-    ['mindmap.navLeft', 'arrowleft', 'Select the parent node', controller.navigateLeft, base],
+    ['mindmap.reset', 'mod+shift+r', 'Reset to the sample mindmap', controller.reset],
+    ['mindmap.navLeft', 'arrowleft', 'Select the parent node', controller.navigateLeft],
     [
       'mindmap.navRight',
       'arrowright',
       'Select the child node (remembers the last one)',
       controller.navigateRight,
-      base,
     ],
-    ['mindmap.navUp', 'arrowup', 'Select the sibling above', controller.navigateUp, base],
-    ['mindmap.navDown', 'arrowdown', 'Select the sibling below', controller.navigateDown, base],
+    ['mindmap.navUp', 'arrowup', 'Select the sibling above', controller.navigateUp],
+    ['mindmap.navDown', 'arrowdown', 'Select the sibling below', controller.navigateDown],
     [
       'mindmap.centerRoot',
       'mod+0',
       'Back to the central topic',
       () => void controller.centerRoot(),
-      base,
     ],
-    ['mindmap.undo', 'mod+z', 'Undo', controller.undo, base],
-    ['mindmap.redo', 'mod+shift+z', 'Redo', controller.redo, base],
-    [
-      'mindmap.save',
-      'mod+s',
-      'Save file',
-      () => void save(),
-      { ...base, preventWhenTyping: false },
-    ],
+    ['mindmap.undo', 'mod+z', 'Undo', controller.undo],
+    ['mindmap.redo', 'mod+shift+z', 'Redo', controller.redo],
+    ['mindmap.save', 'mod+s', 'Save file', () => void save(), { preventWhenTyping: false }],
   ]
 }

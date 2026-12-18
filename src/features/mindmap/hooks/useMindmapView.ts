@@ -16,10 +16,8 @@ import {
 } from '@xyflow/react'
 import { useShortcuts } from '@/shared/shortcuts/useRegisterShortcut'
 import { reportRendererError } from '@/shared/lib/reportRendererError'
-import { selectChatReady, useSettingsStore } from '@/features/settings/model/settingsStore'
 import { shortcutRows } from './shortcutRows'
 import {
-  useActiveFileAiWriting,
   useActiveMindmapEditor,
   useActiveOpenFile,
   useActiveMindmapStore,
@@ -36,23 +34,14 @@ import {
 import { assetFromDataUrl } from '@contracts/mindmapXml/asset'
 import { createMindmapOperationController } from '@/features/mindmap/model/operationController'
 import type { ContextMenuState } from '@/features/mindmap/components/ContextMenu'
-import type { PalaceNodeData } from '@contracts/nodeData'
 
 /** Last child entered per parent. App lifetime, deliberately not per file. */
 const lastChildByParent = new Map<string, string>()
 
-/** A selected topic node the view hands to the generate-palace intent. */
-export interface MindmapSelectedTopic {
-  id: string
-  label: string
-}
-
 export function useMindmapView({
-  onGeneratePalace,
   syncAfterFileSaved,
   updateFilePreviewUrl,
 }: {
-  onGeneratePalace: (topics: MindmapSelectedTopic[]) => void
   syncAfterFileSaved: (filePath: string) => Promise<void>
   updateFilePreviewUrl: (filePath: string, previewUrl: string) => void
 }) {
@@ -66,33 +55,26 @@ export function useMindmapView({
   const edges = useActiveMindmapStore((state) => state.edges)
   const canUndo = useActiveMindmapStore((state) => state.canUndo)
   const canRedo = useActiveMindmapStore((state) => state.canRedo)
-  const aiBusy = useActiveFileAiWriting()
-  const chatReady = useSettingsStore(selectChatReady)
-  const palaceEnabled = chatReady
   const structureType = useActiveMindmapStore((state) => state.style.structureType)
   const filePath = useActiveMindmapStore((state) => state.filePath)
   const hasDocumentOpen = useActiveMindmapStore((state) => state.hasDocumentOpen)
-  const documentRefs = useActiveMindmapStore((state) => state.documentRefs)
 
   const [selectedId, setSelectedId] = useState<string | null>('root')
-  const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([])
   const [hasSelection, setHasSelection] = useState(false)
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ scope: 'closed' })
-  const [palaceModal, setPalaceModal] = useState<PalaceNodeData | null>(null)
   const [stylePanelOpen, setStylePanelOpen] = useState(false)
-  const [documentRefsPanelOpen, setDocumentRefsPanelOpen] = useState(false)
   const lastClickRef = useRef<{ id: string; time: number } | null>(null)
   const lastRestoredFileRef = useRef<string | null>(null)
   const viewportDebounceRef = useRef<number | null>(null)
-  const operationStateRef = useRef({ nodes, edges, selectedId, aiBusy })
-  operationStateRef.current = { nodes, edges, selectedId, aiBusy }
+  const operationStateRef = useRef({ nodes, edges, selectedId })
+  operationStateRef.current = { nodes, edges, selectedId }
 
   const controller = useMemo(
     () =>
       createMindmapOperationController({
         editor,
         getState: () => operationStateRef.current,
-        selection: { setSelectedId, setSelectedTopicIds, setHasSelection },
+        selection: { setSelectedId, setHasSelection },
         flow: {
           getNode: (id) => reactFlow.getNode(id),
           setCenter: (x, y, options) => reactFlow.setCenter(x, y, options),
@@ -172,25 +154,6 @@ export function useMindmapView({
     syncAfterFileSaved,
     updateFilePreviewUrl,
   })
-  // The view owns the selection, so it resolves the topic list and emits the
-  // generate intent; the chat orchestration itself is wired in by the root.
-  const generatePalace = useCallback(() => {
-    let selectedNodes = nodes
-      .filter((node) => node.selected && node.type === 'text')
-      .map((node) => ({ id: node.id, label: String(node.data?.label ?? '') }))
-    if (selectedNodes.length === 0 && selectedId) {
-      const target = nodes.find((node) => node.id === selectedId)
-      if (target?.type === 'text') {
-        selectedNodes = [{ id: target.id, label: String(target.data?.label ?? '') }]
-      }
-    }
-    if (selectedNodes.length === 0) {
-      reportRendererError('No topic node is selected')
-      return
-    }
-    onGeneratePalace(selectedNodes)
-  }, [nodes, selectedId, onGeneratePalace])
-
   useEffect(() => {
     if (!hasDocumentOpen || nodes.length === 0) return
     if (lastRestoredFileRef.current === filePath) return
@@ -234,14 +197,6 @@ export function useMindmapView({
 
   const onNodeClick = useCallback(
     (_event: ReactMouseEvent, node: Node) => {
-      if (node.type === 'palace') {
-        const data = node.data as PalaceNodeData
-        if (data.generating) return
-        if (data.expanded) setPalaceModal(data)
-        else editor.setNodeExpanded(node.id, true)
-        return
-      }
-
       const now = Date.now()
       const previous = lastClickRef.current
       if (previous && previous.id === node.id && now - previous.time < 400) {
@@ -251,7 +206,7 @@ export function useMindmapView({
         lastClickRef.current = { id: node.id, time: now }
       }
     },
-    [controller, editor],
+    [controller],
   )
 
   const openContextMenu = useCallback((menu: ContextMenuState) => setContextMenu(menu), [])
@@ -330,7 +285,6 @@ export function useMindmapView({
   )
   const onEdgeContextMenu = useCallback((event: ReactMouseEvent) => event.preventDefault(), [])
 
-  const shortcutsEnabled = useCallback(() => !aiBusy, [aiBusy])
   const canAddSibling = useMemo(
     () => Boolean(selectedId && findParentId(edges, selectedId)),
     [edges, selectedId],
@@ -345,10 +299,10 @@ export function useMindmapView({
   // stand in for the raw selection size).
   const canRemoveNodeOnly = canRemove && selectedNodeCount === 1
 
-  useShortcuts(
-    shortcutRows({ controller, selectedId, canAddSibling, enabled: shortcutsEnabled, save }),
-    { group: 'mindmap', preventWhenTyping: true },
-  )
+  useShortcuts(shortcutRows({ controller, selectedId, canAddSibling, save }), {
+    group: 'mindmap',
+    preventWhenTyping: true,
+  })
 
   const previousStructureTypeRef = useRef(structureType)
   useEffect(() => {
@@ -364,14 +318,8 @@ export function useMindmapView({
     edges: canvasEdges,
     nodeTypes,
     edgeTypes,
-    aiBusy,
-    palaceEnabled,
-    selectedTopicCount: selectedTopicIds.length,
     contextMenu,
-    palaceModal,
     stylePanelOpen,
-    documentRefsPanelOpen,
-    hasDocumentRefs: documentRefs.length > 0,
     canAddChild: hasSelection,
     canAddSibling,
     canAddParent: canAddSibling,
@@ -403,20 +351,10 @@ export function useMindmapView({
       redo: controller.redo,
       save,
       centerRoot: controller.centerRoot,
-      generatePalace,
       insertImage,
       closeContextMenu: () => setContextMenu({ scope: 'closed' }),
-      closePalaceModal: () => setPalaceModal(null),
-      toggleStylePanel: () => {
-        setStylePanelOpen((open) => !open)
-        setDocumentRefsPanelOpen(false)
-      },
+      toggleStylePanel: () => setStylePanelOpen((open) => !open),
       closeStylePanel: () => setStylePanelOpen(false),
-      toggleDocumentRefsPanel: () => {
-        setDocumentRefsPanelOpen((open) => !open)
-        setStylePanelOpen(false)
-      },
-      closeDocumentRefsPanel: () => setDocumentRefsPanelOpen(false),
     },
   }
 }

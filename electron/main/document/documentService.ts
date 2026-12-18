@@ -4,8 +4,7 @@
  *
  * It owns the document value, the per-file undo/redo stack, the version counter
  * and the dirty flag; it runs the deterministic layout after structural
- * changes. Human edits and AI write tools call the same `apply` path, so the
- * origin of a change cannot be told apart afterwards.
+ * changes. Every edit goes through the same `apply` path.
  *
  * No DOM, no Electron: every rule in here is unit-testable as a plain value
  * transformation over a versioned state.
