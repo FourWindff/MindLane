@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useId, useMemo, useState, type MouseEvent } from 'react'
 import { TextPromptDialog } from '@/features/workspace/components/TextPromptDialog'
 import { displayFileName } from '@/shared/lib/displayFileName'
+import { Modal } from '@/shared/components/Modal'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { useWorkspaceStore } from '../store'
 import { FileContextMenu } from './FileContextMenu'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -8,7 +10,6 @@ import { FileManagerToolbar } from './FileManagerToolbar'
 import { FileManagerBreadcrumb } from './FileManagerBreadcrumb'
 import { FileManagerGrid } from './FileManagerGrid'
 import type { WorkspaceTreeEntry } from '../types'
-import '../file-manager.css'
 
 interface FileManagerProps {
   isOpen: boolean
@@ -45,6 +46,7 @@ export function FileManager({ isOpen, onClose }: FileManagerProps) {
   const deleteItem = useWorkspaceStore((s) => s.deleteItem)
   const renameItem = useWorkspaceStore((s) => s.renameItem)
   const openWorkspaceFile = useWorkspaceStore((s) => s.openWorkspaceFile)
+  const titleId = useId()
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ scope: 'closed' })
   const [dialog, setDialog] = useState<DialogState>({ type: 'none' })
@@ -157,32 +159,42 @@ export function FileManager({ isOpen, onClose }: FileManagerProps) {
   if (!isOpen) return null
 
   return (
-    <div className="file-manager__backdrop">
-      <div className="file-manager__panel">
-        <div className="file-manager__gradient" />
+    <Modal
+      labelledBy={titleId}
+      onCancel={handleClose}
+      panelClassName="flex h-[calc(100dvh-4rem)] max-h-[800px] w-full max-w-[1200px] flex-col gap-0 overflow-hidden rounded-[20px] border-white/70 bg-white/85 p-8 shadow-glass-lifted backdrop-blur-2xl max-md:h-[calc(100dvh-1.5rem)] max-md:max-h-none max-md:rounded-[18px] max-md:p-5"
+    >
+      <h2 id={titleId} className="sr-only">
+        File manager
+      </h2>
 
-        <div className="file-manager__header">
-          <FileManagerBreadcrumb
-            navigationPath={navigationPath}
-            currentFolder={currentFolder}
-            lastError={lastError}
-            onNavigateRoot={() => setNavigationPath([])}
-            onBreadcrumbClick={handleBreadcrumbClick}
-            onClearError={clearError}
-          />
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_20%_0%,rgba(45,42,39,0.025),transparent),radial-gradient(ellipse_60%_40%_at_80%_100%,rgba(45,42,39,0.015),transparent)]"
+        aria-hidden
+      />
 
-          <FileManagerToolbar
-            busy={busy}
-            workspacePath={workspacePath}
-            onNewFile={() => openNewDialog('new-file', currentDirectoryPath)}
-            onNewFolder={() => openNewDialog('new-folder', currentDirectoryPath)}
-            onRefresh={() => void refreshWorkspaceFiles()}
-            onSwitchWorkspace={() => void switchWorkspace()}
-            onClose={handleClose}
-          />
-        </div>
+      <div className="relative z-10 mb-7 flex w-full flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
+        <FileManagerBreadcrumb
+          navigationPath={navigationPath}
+          currentFolder={currentFolder}
+          lastError={lastError}
+          onNavigateRoot={() => setNavigationPath([])}
+          onBreadcrumbClick={handleBreadcrumbClick}
+          onClearError={clearError}
+        />
 
-        {/* Grid */}
+        <FileManagerToolbar
+          busy={busy}
+          workspacePath={workspacePath}
+          onNewFile={() => openNewDialog('new-file', currentDirectoryPath)}
+          onNewFolder={() => openNewDialog('new-folder', currentDirectoryPath)}
+          onRefresh={() => void refreshWorkspaceFiles()}
+          onSwitchWorkspace={() => void switchWorkspace()}
+          onClose={handleClose}
+        />
+      </div>
+
+      <ScrollArea className="relative z-10 min-h-0 w-full flex-1 pr-1">
         <FileManagerGrid
           items={currentLevelItems}
           busy={busy}
@@ -192,70 +204,68 @@ export function FileManager({ isOpen, onClose }: FileManagerProps) {
           onContextMenu={handleContextMenu}
           onNewFile={() => openNewDialog('new-file', currentDirectoryPath)}
         />
+      </ScrollArea>
 
-        {/* Context Menu */}
-        {contextMenu.scope !== 'closed' && (
-          <FileContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            entry={contextMenu.scope === 'entry' ? contextMenu.entry : null}
-            onAction={handleContextAction}
-            onClose={() => setContextMenu({ scope: 'closed' })}
-          />
-        )}
+      {contextMenu.scope !== 'closed' && (
+        <FileContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          entry={contextMenu.scope === 'entry' ? contextMenu.entry : null}
+          onAction={handleContextAction}
+          onClose={() => setContextMenu({ scope: 'closed' })}
+        />
+      )}
 
-        {/* Dialogs */}
-        {dialog.type === 'new-file' && (
-          <TextPromptDialog
-            label="New file"
-            title="File name"
-            subtitle="It is saved to the current workspace right away."
-            placeholder="e.g. Today's summary"
-            confirmLabel="Create file"
-            onConfirm={(name) => void handleNewFile(name)}
-            onCancel={closeDialog}
-          />
-        )}
+      {dialog.type === 'new-file' && (
+        <TextPromptDialog
+          label="New file"
+          title="File name"
+          subtitle="It is saved to the current workspace right away."
+          placeholder="e.g. Today's summary"
+          confirmLabel="Create file"
+          onConfirm={(name) => void handleNewFile(name)}
+          onCancel={closeDialog}
+        />
+      )}
 
-        {dialog.type === 'new-folder' && (
-          <TextPromptDialog
-            label="New folder"
-            title="Folder name"
-            placeholder="e.g. Study notes"
-            confirmLabel="Create folder"
-            onConfirm={(name) => void handleNewFolder(name)}
-            onCancel={closeDialog}
-          />
-        )}
+      {dialog.type === 'new-folder' && (
+        <TextPromptDialog
+          label="New folder"
+          title="Folder name"
+          placeholder="e.g. Study notes"
+          confirmLabel="Create folder"
+          onConfirm={(name) => void handleNewFolder(name)}
+          onCancel={closeDialog}
+        />
+      )}
 
-        {dialog.type === 'rename' && (
-          <TextPromptDialog
-            label="Rename"
-            title={dialog.entry.type === 'file' ? 'Rename file' : 'Rename folder'}
-            initialValue={renameInitialValue(dialog.entry)}
-            selectInitial
-            placeholder={dialog.entry.type === 'file' ? 'File name' : 'Folder name'}
-            canSubmit={(value) => value !== renameInitialValue(dialog.entry)}
-            onConfirm={(newName) => void handleRename(newName)}
-            onCancel={closeDialog}
-          />
-        )}
+      {dialog.type === 'rename' && (
+        <TextPromptDialog
+          label="Rename"
+          title={dialog.entry.type === 'file' ? 'Rename file' : 'Rename folder'}
+          initialValue={renameInitialValue(dialog.entry)}
+          selectInitial
+          placeholder={dialog.entry.type === 'file' ? 'File name' : 'Folder name'}
+          canSubmit={(value) => value !== renameInitialValue(dialog.entry)}
+          onConfirm={(newName) => void handleRename(newName)}
+          onCancel={closeDialog}
+        />
+      )}
 
-        {dialog.type === 'delete' && (
-          <ConfirmDialog
-            title={dialog.entry.type === 'file' ? 'Delete file' : 'Delete folder'}
-            message={`Move "${dialog.entry.name}" to the Trash? ${
-              dialog.entry.type === 'directory'
-                ? 'Everything inside this folder will be moved to the Trash as well.'
-                : ''
-            }`}
-            confirmLabel="Move to Trash"
-            danger
-            onConfirm={() => void handleDelete()}
-            onCancel={closeDialog}
-          />
-        )}
-      </div>
-    </div>
+      {dialog.type === 'delete' && (
+        <ConfirmDialog
+          title={dialog.entry.type === 'file' ? 'Delete file' : 'Delete folder'}
+          message={`Move "${dialog.entry.name}" to the Trash? ${
+            dialog.entry.type === 'directory'
+              ? 'Everything inside this folder will be moved to the Trash as well.'
+              : ''
+          }`}
+          confirmLabel="Move to Trash"
+          danger
+          onConfirm={() => void handleDelete()}
+          onCancel={closeDialog}
+        />
+      )}
+    </Modal>
   )
 }

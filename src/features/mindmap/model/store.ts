@@ -1,7 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { createInitialDocument } from '@contracts/mindmapDocument/initial'
 import type { Edge, Node, Viewport } from '@xyflow/react'
-import { type MindLaneFile, type DocumentRef, type MindLaneAsset } from '@contracts/fileFormat'
+import { type MindLaneFile, type MindLaneAsset } from '@contracts/fileFormat'
 import type {
   MindmapDocument,
   MindmapDocumentEdge,
@@ -55,7 +55,6 @@ export interface OpenFileState {
   viewport: Viewport
   /** Embedded image assets (the assets section), deduplicated by sha256 content */
   assets: MindLaneAsset[]
-  documentRefs: DocumentRef[]
   style: MindmapStyleState
   canUndo: boolean
   canRedo: boolean
@@ -131,7 +130,6 @@ export interface OpenFileState {
   documentSnapshot: () => MindmapDocumentSnapshot
   /** Serialize the file from a document snapshot (defaults to the current one). */
   toMindLaneFile: (snapshot?: MindmapDocumentSnapshot) => MindLaneFile
-  addDocumentRef: (ref: DocumentRef) => void
 }
 
 export type MindmapStore = UseBoundStore<StoreApi<OpenFileState>>
@@ -179,47 +177,6 @@ function mergeAssets(current: MindLaneAsset[], added: MindLaneAsset[]): MindLane
     merged.push(asset)
   }
   return merged
-}
-
-const PALACE_RUN_FLAGS = ['generating', 'runStage', 'runStopped'] as const
-
-/**
- * A palace that carries stations is a landed palace. Landing runs in the main
- * process, so the run's view flags retire here: the placeholder stops showing
- * progress, a freshly landed palace opens itself, and the selection it collected
- * stops showing the processing marker.
- */
-function projectLandedPalaces(
-  nodes: MindmapDocumentNode[],
-  nodeViews: Record<string, NodeViewState>,
-  previousIds: Set<string>,
-): void {
-  for (const node of nodes) {
-    if (node.type !== 'palace') continue
-    const stations = Array.isArray(node.data.stations) ? node.data.stations : []
-    if (stations.length === 0) continue
-
-    const view = nodeViews[node.id] ?? { flags: {} }
-    const flags = { ...view.flags }
-    let landed = !previousIds.has(node.id)
-    for (const flag of PALACE_RUN_FLAGS) {
-      if (flags[flag] === undefined) continue
-      flags[flag] = undefined
-      landed = true
-    }
-    if (landed && flags.expanded !== true) flags.expanded = true
-    nodeViews[node.id] = { ...view, flags }
-    // Only the landing itself retires the selection marker: a later run that
-    // collects the same nodes must be free to show its own progress.
-    if (!landed) continue
-    const sourceNodeIds = Array.isArray(node.data.sourceNodeIds) ? node.data.sourceNodeIds : []
-    for (const id of sourceNodeIds) {
-      if (typeof id !== 'string' || id === 'root') continue
-      const source = nodeViews[id]
-      if (source?.flags.processing === undefined) continue
-      nodeViews[id] = { ...source, flags: { ...source.flags, processing: undefined } }
-    }
-  }
 }
 
 function withNodeView(
@@ -273,7 +230,6 @@ export function createMindmapStore(): MindmapStore {
       workspacePath: null,
       viewport: { x: 0, y: 0, zoom: 1 },
       assets: [],
-      documentRefs: [],
       style: { ...DEFAULT_STYLE },
       canUndo: false,
       canRedo: false,
@@ -316,7 +272,6 @@ export function createMindmapStore(): MindmapStore {
         )
         const selectedIds = get().selectedIds.filter((id) => liveIds.has(id))
         const selectedEdges = get().selectedEdges.filter((id) => edgeIds.has(id))
-        projectLandedPalaces(state.nodes, nodeViews, new Set(get().documentNodes.map((n) => n.id)))
         set({
           documentNodes: state.nodes,
           documentEdges: state.edges,
@@ -480,8 +435,7 @@ export function createMindmapStore(): MindmapStore {
         set({ assets: [...get().assets, asset] })
         markLocalDirty()
         // The document owns the file's asset section: registering the image here
-        // is what lets a later AI write reference it (and what makes it survive a
-        // save driven by the document).
+        // is what makes it survive a save driven by the document.
         if (get().fileUuid) ensureClient().addAssets(get().fileUuid, [asset])
         return asset.id
       },
@@ -523,7 +477,6 @@ export function createMindmapStore(): MindmapStore {
           selectedIds: [],
           selectedEdges: [],
           assets: data.assets ?? [],
-          documentRefs: data.documents ?? [],
           hasDocumentOpen: true,
           filePath,
           fileUuid: data.metadata.fileUuid,
@@ -551,7 +504,7 @@ export function createMindmapStore(): MindmapStore {
       },
 
       toMindLaneFile: (snapshot): MindLaneFile => {
-        const { fileUuid, fileTitle, fileCreatedAt, viewport, assets, documentRefs, style } = get()
+        const { fileUuid, fileTitle, fileCreatedAt, viewport, assets, style } = get()
         // The file carries the document, never the view projection: positions
         // are the layout's, and transient flags/selection/drag previews are
         // view-only state.
@@ -578,15 +531,7 @@ export function createMindmapStore(): MindmapStore {
             style: { ...style },
           },
           assets,
-          documents: documentRefs,
         }
-      },
-
-      addDocumentRef: (ref) => {
-        set({
-          documentRefs: [...get().documentRefs.filter((doc) => doc.id !== ref.id), ref],
-        })
-        markLocalDirty()
       },
     }
   })

@@ -6,6 +6,7 @@ import {
 } from '@/features/mindmap/hooks/useActiveOpenFile'
 import type { ImageNodeData } from '@contracts/nodeData'
 import { assetToDataUrl } from '@contracts/mindmapXml/asset'
+import { cn } from '@/lib/utils'
 
 function ImageNodeInner({ id, data: rawData, selected }: NodeProps) {
   const data = rawData as ImageNodeData
@@ -21,19 +22,16 @@ function ImageNodeInner({ id, data: rawData, selected }: NodeProps) {
     [id, editor],
   )
 
-  const width = data.width
-  const height = data.height
-
   return (
     <div
-      className={[
-        'image-node',
-        selected && 'image-node--selected',
-        data.justAdded && 'image-node--enter',
-        data.exiting && 'image-node--exiting',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={cn(
+        'group relative overflow-hidden rounded-xl border-2 border-border bg-card p-1.5 shadow-glass',
+        selected && 'border-primary ring-2 ring-primary/20',
+        data.justAdded &&
+          'animate-[image-node-enter_0.34s_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none',
+        data.exiting &&
+          'pointer-events-none animate-[image-node-exit_0.28s_cubic-bezier(0.4,0,1,1)_forwards] motion-reduce:animate-none',
+      )}
       onAnimationEnd={onAnimationEnd}
     >
       <Handle type="target" position={Position.Left} />
@@ -41,18 +39,21 @@ function ImageNodeInner({ id, data: rawData, selected }: NodeProps) {
       <Handle type="source" position={Position.Bottom} />
       {asset ? (
         <img
-          className="image-node__img"
+          className="block h-auto max-w-full rounded-lg"
           src={assetToDataUrl(asset)}
           alt={data.alt ?? ''}
           style={{
-            ...(width ? { width } : {}),
-            ...(height ? { height } : {}),
+            ...(data.width ? { width: data.width } : {}),
+            ...(data.height ? { height: data.height } : {}),
           }}
           draggable={false}
         />
       ) : (
-        <div className="image-node__missing" title={`Missing image asset (asset=${data.assetId})`}>
-          🖼 Image missing
+        <div
+          className="flex min-h-16 min-w-28 items-center justify-center rounded-lg border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground"
+          title={`Missing image asset (asset=${data.assetId})`}
+        >
+          Image missing
         </div>
       )}
     </div>

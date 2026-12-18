@@ -1,31 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import ReactDOMServer from 'react-dom/server'
-import { parseHTML } from 'linkedom'
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPanel } from './SettingsPanel'
-
-const settingsState = vi.hoisted(() => ({
-  current: {
-    loaded: true,
-    activeChatProvider: 'test-provider',
-    providerConfigs: { 'test-provider': { apiKey: 'key' } },
-    chatModel: 'test-model',
-    palaceArtworkStyle: 'raster' as 'vector' | 'raster',
-    autoSaveIntervalMs: 30_000,
-    providers: [
-      {
-        id: 'test-provider',
-        displayName: 'Test Provider',
-        models: [{ id: 'test-model', displayName: 'Test Model' }],
-        capabilities: ['chat'],
-      },
-    ],
-    setApiKey: vi.fn(),
-    setChatModel: vi.fn(),
-    setPalaceArtworkStyle: vi.fn(),
-    setAutoSaveIntervalMs: vi.fn(),
-    setActiveChatProvider: vi.fn(),
-  },
-}))
 
 const fileActions = {
   workspacePath: null,
@@ -37,47 +14,79 @@ const fileActions = {
   saveActiveFileAs: vi.fn(),
 }
 
-vi.mock('../model/settingsStore', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../model/settingsStore')>()),
-  useSettingsStore: (selector: (state: typeof settingsState.current) => unknown) =>
-    selector(settingsState.current),
-}))
-
 vi.mock('./ShortcutsList', () => ({ ShortcutsList: () => null }))
 
+let container: HTMLDivElement
+let root: Root
+
 function renderSettings() {
-  const html = ReactDOMServer.renderToStaticMarkup(<SettingsPanel fileActions={fileActions} />)
-  const { document } = parseHTML(html)
-  return { document, text: html.replaceAll('<!-- -->', '') }
+  act(() => {
+    root.render(<SettingsPanel fileActions={fileActions} />)
+  })
+  return container
 }
 
-describe('SettingsPanel palace artwork setting', () => {
-  beforeEach(() => {
-    settingsState.current.palaceArtworkStyle = 'raster'
-    settingsState.current.providers[0]!.capabilities = ['chat']
+function openTab(label: string) {
+  const tab = Array.from(document.querySelectorAll('[role="tab"]')).find((element) =>
+    element.textContent?.includes(label),
+  ) as HTMLElement | undefined
+  expect(tab).toBeTruthy()
+  act(() => {
+    tab!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    tab!.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }))
+    tab!.click()
   })
+}
 
-  it('disables raster and explains the vector fallback without image generation', () => {
-    const { document, text } = renderSettings()
-    const vector = document.querySelector('input[value="vector"]') as HTMLInputElement
-    const raster = document.querySelector('input[value="raster"]') as HTMLInputElement
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
 
-    expect(raster.hasAttribute('checked')).toBe(true)
-    expect(vector.closest('fieldset')?.hasAttribute('disabled')).toBe(true)
-    expect(text).toContain(
-      'The current provider has no text-to-image capability; vector artwork will be used',
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+describe('SettingsPanel', () => {
+  it('exposes only local workspace, editor and about sections', () => {
+    renderSettings()
+    const labels = Array.from(document.querySelectorAll('[role="tab"]')).map((tab) =>
+      tab.textContent?.trim(),
     )
-    expect(text).toContain('Memory palace: SVG vector artwork')
+    const text = container.textContent ?? ''
+
+    expect(labels.join(' ')).toContain('Files & Workspace')
+    expect(labels.join(' ')).toContain('Editor')
+    expect(text).not.toContain('API Key')
+    expect(text).not.toContain('AI provider')
+    expect(text).not.toContain('Integrations')
+    expect(text).not.toContain('Memory palace')
   })
 
-  it('enables raster and describes the effective concept-image carrier', () => {
-    settingsState.current.providers[0]!.capabilities = ['chat', 'imageGen']
+  it('offers local file actions and workspace restore settings', () => {
+    renderSettings()
+    openTab('Files & Workspace')
 
-    const { document, text } = renderSettings()
-    const raster = document.querySelector('input[value="raster"]') as HTMLInputElement
+    const labels = Array.from(container.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    )
+    const text = container.textContent ?? ''
 
-    expect(raster.closest('fieldset')?.hasAttribute('disabled')).toBe(false)
-    expect(text).toContain('Memory palace: Concept image (text-to-image)')
-    expect(text).not.toContain('The current provider has no text-to-image capability')
+    expect(labels).toEqual(expect.arrayContaining(['Open file', 'Save now', 'Save As']))
+    expect(text).toContain('Open the last workspace and file')
+    expect(container.querySelector('[role="switch"]')).toBeTruthy()
+  })
+
+  it('switches to the editor section with auto-save and shortcuts', () => {
+    renderSettings()
+    openTab('Editor')
+
+    const text = container.textContent ?? ''
+    expect(text).toContain('Auto save')
+    expect(text).toContain('Shortcuts')
+    expect(container.querySelector('[role="combobox"]')).toBeTruthy()
   })
 })

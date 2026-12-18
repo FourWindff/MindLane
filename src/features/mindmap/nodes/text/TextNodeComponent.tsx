@@ -2,15 +2,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import {
-  useActiveFileAiWriting,
   useActiveMindmapEditor,
-  useActiveOpenFile,
   useActiveMindmapStore,
 } from '@/features/mindmap/hooks/useActiveOpenFile'
 import { useMapStyle } from '@/features/mindmap/theme/useMapStyle'
 import { getNodeColor } from '@/features/mindmap/theme/colorPalettes'
 import { useNodeGlide, usePrefersReducedMotion } from '@/features/mindmap/hooks/useNodeMotion'
 import type { TextNodeData } from '@contracts/nodeData'
+import { cn } from '@/lib/utils'
 
 function TextNodeInner({
   id,
@@ -21,22 +20,17 @@ function TextNodeInner({
 }: NodeProps) {
   const data = rawData as TextNodeData
   const editor = useActiveMindmapEditor()
-  const instance = useActiveOpenFile()
   const edges = useActiveMindmapStore((state) => state.edges)
   const nodes = useActiveMindmapStore((state) => state.nodes)
   const [label, setLabel] = useState(data.label)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const aiBusy = useActiveFileAiWriting()
   const { visualVariant, colorScheme, structureType } = useMapStyle()
 
   const editing = !!data.editing
   const collapsed = data.collapsed === true
-  // Left branch of the root in bilateral layout: the collapse button and folding arrow mirror to the node's left side
   const leftSide = structureType === 'mindmap' && data.side === 'left'
-  // Collapse control: shown when the node has children (children are derived from edges)
   const hasChildren = edges.some((e) => e.source === id)
 
-  // Root node in bilateral layout: one collapse button per side, folding/expanding each branch independently
   const isMindmapRoot = structureType === 'mindmap' && !edges.some((e) => e.target === id)
   const sideChildren = useMemo(() => {
     if (!isMindmapRoot) return null
@@ -57,20 +51,18 @@ function TextNodeInner({
   const toggleCollapsed = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation()
-      if (aiBusy) return
       editor.setNodeCollapsed(id, !collapsed)
     },
-    [aiBusy, collapsed, editor, id],
+    [collapsed, editor, id],
   )
 
   const toggleSideCollapsed = useCallback(
     (side: 'left' | 'right', e: React.MouseEvent) => {
       e.stopPropagation()
-      if (aiBusy) return
       const effective = side === 'left' ? leftCollapsed : rightCollapsed
       editor.setNodeSideCollapsed(id, side, !effective)
     },
-    [aiBusy, editor, id, leftCollapsed, rightCollapsed],
+    [editor, id, leftCollapsed, rightCollapsed],
   )
 
   const clearEditing = useCallback(() => {
@@ -78,38 +70,14 @@ function TextNodeInner({
   }, [id, editor])
 
   const commit = useCallback(() => {
-    const before = data.label
     const next = label.trim() || 'Untitled'
     setLabel(next)
     editor.updateNodeData(id, { label: next, editing: undefined })
-    // Report manual text edits as memory evidence (fire-and-forget). AI edits
-    // never pass through this commit point, so they are never reported. Only
-    // documents owned by a workspace qualify: the instance records its
-    // workspace at load time (workspace-external file.open stays null).
-    if (next !== before) {
-      const { fileUuid, workspacePath } = instance.store.getState()
-      if (fileUuid && workspacePath) {
-        window.mindlane?.editlog?.append({
-          workspacePath,
-          fileUuid,
-          nodeId: id,
-          before,
-          after: next,
-        })
-      }
-    }
-  }, [id, label, editor, data.label, instance])
+  }, [id, label, editor])
 
   useEffect(() => {
     setLabel(data.label)
   }, [data.label])
-
-  useEffect(() => {
-    if (aiBusy && editing) {
-      clearEditing()
-      setLabel(data.label)
-    }
-  }, [aiBusy, editing, data.label, clearEditing])
 
   useEffect(() => {
     if (!editing) return
@@ -129,13 +97,12 @@ function TextNodeInner({
     [id, editor],
   )
 
-  // Compute node colors from depth/branch
   const depth = data.depth ?? 0
   const branchIndex = data.branchIndex ?? 0
   const nodeColors = getNodeColor(colorScheme, depth, branchIndex)
   const reduced = usePrefersReducedMotion()
 
-  const colorStyle: React.CSSProperties = {
+  const colorStyle = {
     '--node-bg': nodeColors.nodeBg,
     '--node-border': nodeColors.nodeBorder,
     '--node-text': nodeColors.nodeText,
@@ -145,25 +112,37 @@ function TextNodeInner({
   const style: React.CSSProperties = {
     ...colorStyle,
     ...glideStyle,
-    ...(data.cascadeDelay !== undefined ? { '--node-enter-delay': `${data.cascadeDelay}ms` } : {}),
     ...(data.exitingDelay ? { '--node-exit-delay': `${data.exitingDelay}ms` } : {}),
   }
 
-  const className = [
-    'text-node',
-    `text-node--style-${visualVariant}`,
-    selected && 'text-node--selected',
-    data.justAdded && 'text-node--enter',
-    data.exiting && 'text-node--exiting',
-    data.processing && 'text-node--processing',
-    aiBusy && selected && !data.processing && 'text-node--locked',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   return (
-    <div className={className} style={style} onAnimationEnd={onAnimationEnd}>
-      {/* handles for every direction are rendered and hidden by CSS; xyflow routes by sourcePosition/targetPosition */}
+    <div
+      className={cn(
+        'group relative min-w-[120px] max-w-[480px] origin-center text-[0.9rem] leading-[1.35]',
+        visualVariant === 'card' &&
+          'rounded-[10px] border-2 border-solid border-[var(--node-border)] bg-[var(--node-bg)] px-3 py-[0.55rem] text-[var(--node-text)] shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]',
+        visualVariant === 'card' &&
+          colorScheme === 'rainbow' &&
+          'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--node-bg)_80%,white),var(--node-bg))]',
+        visualVariant === 'outline' &&
+          'rounded-md border-[1.5px] border-solid border-[var(--node-border)] bg-transparent px-[0.7rem] py-[0.45rem] text-[var(--node-text)]',
+        visualVariant === 'minimal' &&
+          'min-w-[60px] rounded-none border-0 border-b-2 border-solid border-[var(--node-border)] bg-transparent px-0.5 py-1 text-[var(--node-text)]',
+        selected &&
+          visualVariant === 'card' &&
+          'border-[#151210] shadow-[0_0_0_2px_rgba(0,0,0,0.16),0_4px_20px_rgba(0,0,0,0.1)]',
+        selected &&
+          visualVariant === 'outline' &&
+          'border-[var(--node-border)] shadow-[0_0_0_3px_var(--node-border)]',
+        selected && visualVariant === 'minimal' && 'border-b-[#151210]',
+        data.justAdded &&
+          'animate-[text-node-enter_0.34s_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:var(--node-enter-delay,0s)] motion-reduce:animate-none',
+        data.exiting &&
+          'pointer-events-none animate-[text-node-exit_0.28s_cubic-bezier(0.4,0,1,1)_forwards] [animation-delay:var(--node-exit-delay,0ms)] motion-reduce:animate-none',
+      )}
+      style={style}
+      onAnimationEnd={onAnimationEnd}
+    >
       <Handle type="target" position={Position.Left} />
       <Handle type="target" position={Position.Top} />
       <Handle type="target" position={Position.Right} />
@@ -173,10 +152,10 @@ function TextNodeInner({
       <Handle type="source" position={Position.Left} />
       <Handle type="source" position={Position.Top} />
 
-      {editing && !aiBusy ? (
+      {editing ? (
         <textarea
           ref={textareaRef}
-          className="text-node__textarea"
+          className="block min-w-full max-w-full resize-none overflow-hidden border-none bg-transparent p-0 text-inherit outline-none [field-sizing:content] [font:inherit] [line-height:inherit] break-words"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           onBlur={commit}
@@ -194,7 +173,7 @@ function TextNodeInner({
           onClick={(e) => e.stopPropagation()}
         />
       ) : (
-        <span className="text-node__label">{label}</span>
+        <span className="block break-words">{label}</span>
       )}
       {!editing &&
         (isMindmapRoot ? (
@@ -229,7 +208,6 @@ function TextNodeInner({
   )
 }
 
-/** Which branches the control folds; also picks the wording and the chevron side. */
 type CollapseSide = 'left' | 'right' | 'subtree'
 
 const COLLAPSE_LABELS: Record<CollapseSide, { collapsed: string; expanded: string }> = {
@@ -238,10 +216,6 @@ const COLLAPSE_LABELS: Record<CollapseSide, { collapsed: string; expanded: strin
   subtree: { collapsed: 'Expand subtree', expanded: 'Collapse subtree' },
 }
 
-/**
- * Collapse toggle: one per side on a bilateral root, one on an ordinary node.
- * The chevron mirrors on a left-hand button.
- */
 function CollapseButton({
   side,
   mirrored,
@@ -258,7 +232,11 @@ function CollapseButton({
   return (
     <button
       type="button"
-      className={`text-node__collapse-btn${mirrored ? ' text-node__collapse-btn--left' : ''}${collapsed ? ' text-node__collapse-btn--collapsed' : ''}`}
+      className={cn(
+        'absolute top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full border bg-white p-0 text-inherit opacity-0 shadow-[0_1px_3px_rgba(0,0,0,0.15)] transition-opacity group-hover:opacity-100',
+        mirrored ? '-left-[18px]' : '-right-[18px]',
+        collapsed && 'opacity-100',
+      )}
       onClick={onClick}
       aria-label={label}
       title={label}

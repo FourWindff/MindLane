@@ -3,7 +3,6 @@ import { AppState } from './appState.js'
 import { WorkspaceTree } from './workspaceTree.js'
 import { ThumbnailManager } from './thumbnailManager.js'
 import { Workspace } from './workspace.js'
-import type { InternalStateStore } from '../store/internalStore.js'
 
 export class FileSystemService {
   readonly project: ProjectFileManager
@@ -12,10 +11,10 @@ export class FileSystemService {
   readonly workspaceTree: WorkspaceTree
   readonly thumbnails: ThumbnailManager
 
-  constructor(userDataPath: string, stateStore?: InternalStateStore) {
+  constructor(userDataPath: string) {
     this.appState = new AppState(userDataPath)
     this.project = new ProjectFileManager(this.appState)
-    this.workspace = new Workspace(this.appState, stateStore)
+    this.workspace = new Workspace()
     this.thumbnails = new ThumbnailManager(userDataPath)
     this.workspaceTree = new WorkspaceTree(this.thumbnails)
   }

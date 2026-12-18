@@ -5,8 +5,8 @@
 <h1 align="center">MindLane</h1>
 
 <p align="center">
-  An AI-powered desktop mind-mapping app.<br/>
-  Turn ideas, documents, and conversations into living mind maps.
+  A local-first desktop mind-mapping app.<br/>
+  Organize ideas as `.mindlane` files inside workspace directories.
 </p>
 
 <p align="center">
@@ -14,7 +14,8 @@
   <img alt="React" src="https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" />
-  <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-1C3C3C?logo=langchain&logoColor=white" />
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white" />
+  <img alt="shadcn/ui" src="https://img.shields.io/badge/shadcn%2Fui-000000?logo=shadcnui&logoColor=white" />
   <a href="https://fourwindff.github.io/MindLane/"><img alt="Website" src="https://img.shields.io/badge/Website-fourwindff.github.io%2FMindLane-0B6BCB?logo=githubpages&logoColor=white" /></a>
 </p>
 
@@ -22,47 +23,21 @@
 
 ## Features
 
-### ✨ AI Generation & Chat
-
-Describe what you're thinking in the floating chat panel and watch a mind map grow on the canvas. The assistant streams its progress live, and can keep refining the map — adding branches, restructuring nodes, and answering questions about what it built.
-
-### 📄 Documents to Mindmap
-
-Drop in what you already have and get a structured map back:
-
-| Format             | Source                           |
-| ------------------ | -------------------------------- |
-| PDF                | research papers, reports, ebooks |
-| DOCX / PPTX / XLSX | Office documents                 |
-| Markdown           | notes and drafts                 |
-| Web URL            | articles and pages               |
-| Plain text         | anything on your clipboard       |
-
 ### 🎨 Canvas Editing
 
-A fast, free-form canvas built on React Flow. Nodes are laid out automatically — right-click a node to add children, parents, or siblings; restyle selections in the style panel; and let the AI restructure the map on request.
+A fast, free-form canvas built on React Flow. Nodes are laid out automatically — right-click a node to add children, parents, or siblings; edit labels inline; collapse branches; and restyle the map from the style panel.
 
-### 🔌 Multi-Provider
+### 🗂️ Local Workspaces
 
-Bring your own API key — switch providers without changing how you work.
+Open a workspace directory and manage all its `.mindlane` files in one place: create, open, rename, delete, and organize files and folders. The last workspace and open document are restored on launch.
 
-| Provider        | Models                                        | Extras                    |
-| --------------- | --------------------------------------------- | ------------------------- |
-| 通义千问 (百炼) | qwen-turbo / qwen-plus / qwen-max / qwen-long | vision + image generation |
-| Kimi Code       | Kimi K2.5 / Kimi K2                           | —                         |
-| MiniMax         | MiniMax M2.7 / M2.5 / M2.1 / M2               | image generation          |
-| DeepSeek (V4)   | DeepSeek V4 Flash / V4 Pro                    | —                         |
-| OpenCode Go     | GLM-5.x · Kimi K2.7 Code · Kimi K2.6 …        | —                         |
+### 🎨 Styles & Themes
 
-### 🧩 MCP Extensions
+Switch between logic-chart and mindmap structures, card/outline/minimal node styles, and multiple color schemes. Per-file style and viewport are stored inside the `.mindlane` file.
 
-Extend what the assistant can reach through the **Model Context Protocol** — a built-in server catalog with brand icons, extensible via `settings.json`:
+### ⌨️ Keyboard Shortcuts
 
-| Server                                               | Connection                                   | Auth                                                                      |
-| ---------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
-| ![Notion](public/assets/notion.svg) **Notion**       | hosted remote server                         | one-click OAuth 2.0/PKCE                                                  |
-| ![Obsidian](public/assets/obsidian.svg) **Obsidian** | local encrypted endpoint (`127.0.0.1:27124`) | API Key                                                                   |
-| ![Feishu](public/assets/feishu.svg) **飞书**         | Lark MCP HTTP endpoint                       | App ID/Secret + UAT — one-click loopback OAuth with silent 30-day refresh |
+Navigate and edit the map without leaving the keyboard. Open Settings to see all app and mindmap shortcuts.
 
 ---
 
@@ -72,9 +47,10 @@ Extend what the assistant can reach through the **Model Context Protocol** — a
 npm install
 npm run dev      # start the app (Vite + Electron)
 npm run build    # type-check, bundle, and package with electron-builder
+npm run test     # run the Vitest suite
 ```
 
-Then open **Settings**, pick a provider, and paste in your API key.
+Open a local workspace directory, then create or open a `.mindlane` file to start editing.
 
 ---
 

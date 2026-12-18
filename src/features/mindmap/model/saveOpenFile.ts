@@ -24,7 +24,7 @@ function formatError(error: unknown): string {
  *
  * Only covers saving to a known filePath; null-filePath branches (save-as
  * dialog, silent workspace create) stay with the callers. Error routing is
- * injected via onError so this module has no chat-feature dependency.
+ * injected via onError.
  */
 export async function saveOpenFile(
   store: MindmapStore,

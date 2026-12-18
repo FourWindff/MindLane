@@ -153,13 +153,13 @@ describe('MindmapDocumentService', () => {
   it('strips view-only node flags from history snapshots', () => {
     const service = new MindmapDocumentService()
     open(service)
-    apply(service, [addChild('a', { justAdded: true, cascadeDelay: 120 })])
+    apply(service, [addChild('a', { justAdded: true, exitingDelay: 120 })])
     apply(service, [{ type: 'moveNode', nodeId: 'a', position: { x: 200, y: 40 } }])
 
     const undone = stateOf(service.handle({ type: 'undo', fileUuid: FILE }))
     const restored = undone.nodes.find((node) => node.id === 'a')!
     expect(restored.data.justAdded).toBeUndefined()
-    expect(restored.data.cascadeDelay).toBeUndefined()
+    expect(restored.data.exitingDelay).toBeUndefined()
   })
 
   it('recomputes layout from measured sizes without touching history or the dirty flag', () => {

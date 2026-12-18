@@ -1,21 +1,14 @@
 /**
- * Deserializer side (reader): XML → tree node array / normalized file model.
+ * Deserializer side (reader): XML → normalized file model.
  *
- * - `parseXmlFragment`: AI fragment surface, tolerant HTML parser; multi-root
- *   fragments return multiple rootIds; malformed input is always mapped to an
- *   error code (PRD 5.4), never thrown bare.
- * - `deserializeMindLaneFile`: file surface, strict XML parser.
+ * Files use strict XML parsing; malformed input is always mapped to an error
+ * code, never thrown bare.
  */
 
 import type { MindLaneFile, MindLaneNode } from '../fileFormat.js'
 import { unescapeXml } from './escape.js'
-import { findUnescapedInAttrValues, normalizeSelfClosingTags } from './normalize.js'
-import {
-  parseXmlStrict,
-  parseXmlTolerant,
-  topLevelElements,
-  type ParsedDocumentLike,
-} from './parser.js'
+import { normalizeSelfClosingTags } from './normalize.js'
+import { parseXmlStrict, type ParsedDocumentLike } from './parser.js'
 import { attrOf, xmlNodeTypeRegistry } from './registry.js'
 import {
   MINDLANE_ROOT_TAG,
@@ -28,14 +21,6 @@ import {
 } from './types.js'
 import type { DomElementLike } from './dom.js'
 import { newId } from '../ids.js'
-
-/** Fragment parse result (insertFromXml reuses it for layout/aggregation/history). */
-export interface ParsedFragment {
-  nodes: MindmapXmlNode[]
-  edges: MindmapXmlEdge[]
-  /** Subtree root node id list (one for a single root, several for multiple roots) */
-  rootIds: string[]
-}
 
 /** Fold a DOM element into a parser-agnostic view. */
 function elementView(el: DomElementLike): XmlElementLike {
@@ -59,28 +44,15 @@ function elementView(el: DomElementLike): XmlElementLike {
   return { tag: el.tagName.toLowerCase(), attrs, text: text.trim(), elements }
 }
 
-export function isNodeElement(el: DomElementLike): boolean {
+function isNodeElement(el: DomElementLike): boolean {
   return el.tagName.toLowerCase() === NODE_TAG
 }
 
-/**
- * Validate a fragment's node set: duplicate ids, touching the root anchor.
- * Pure-tree validation (multiple parents/cycles): nested parsing is acyclic by
- * construction; a duplicate id creates multiple parents/ambiguity → tree_invalid.
- * `allowRoot`: file-surface parsing allows the root anchor `root` (the fragment
- * surface forbids the AI from touching it).
- */
-function assertFragmentTreeValid(seenIds: Set<string>, id: string, allowRoot = false): void {
-  if (id === 'root' && !allowRoot) {
-    throw new MindmapXmlError(
-      'tree_invalid',
-      'root is the mindmap anchor and cannot be created/moved/deleted',
-    )
-  }
+function assertNodeTreeValid(seenIds: Set<string>, id: string): void {
   if (seenIds.has(id)) {
     throw new MindmapXmlError(
       'tree_invalid',
-      `Duplicate node id "${id}" in the fragment (a pure tree allows no multiple parents/cycles)`,
+      `Duplicate node id "${id}" in the file (a pure tree allows no multiple parents/cycles)`,
     )
   }
   seenIds.add(id)
@@ -91,10 +63,9 @@ function nodeFromElement(
   el: DomElementLike,
   seenIds: Set<string>,
   parentId: string | null,
-  allowRoot = false,
 ): { node: MindmapXmlNode; edges: MindmapXmlEdge[] } {
   const view = elementView(el)
-  const { attrs, elements } = view
+  const { attrs } = view
 
   const type = attrOf(attrs, 'type')
   if (!type) {
@@ -109,11 +80,9 @@ function nodeFromElement(
   }
 
   const id = attrOf(attrs, 'id') !== undefined ? attrOf(attrs, 'id')! : newId()
-  assertFragmentTreeValid(seenIds, id, allowRoot)
+  assertNodeTreeValid(seenIds, id)
 
-  // Type-specific child elements (station etc.) are separated from tree children (<node>)
-  const typeElements = elements.filter((e) => e.tag !== NODE_TAG)
-  const data = descriptor.read({ attrs, elements: typeElements })
+  const data = descriptor.read({ attrs, elements: [] })
 
   if (attrOf(attrs, 'collapsed') === 'true') data.collapsed = true
   if (attrOf(attrs, 'leftCollapsed') === 'true') data.leftCollapsed = true
@@ -141,21 +110,22 @@ function nodeFromElement(
 
   for (const childEl of Array.from(el.children)) {
     if (!isNodeElement(childEl)) continue
-    const sub = nodeFromElement(childEl, seenIds, id, allowRoot)
+    const sub = nodeFromElement(childEl, seenIds, id)
     edges.push(...sub.edges)
-    const data = node.data as Record<string, unknown> & { __children?: MindmapXmlNode[] }
-    data.__children ??= []
-    data.__children.push(sub.node)
+    const nodeData = node.data as Record<string, unknown> & { __children?: MindmapXmlNode[] }
+    nodeData.__children ??= []
+    nodeData.__children.push(sub.node)
   }
 
   return { node, edges }
 }
 
-/** Parse the top-level <node> elements among the candidates into nodes/edges (shared by the fragment and file surfaces). */
-function collectNodes(
-  candidates: Iterable<DomElementLike>,
-  allowRoot: boolean,
-): { nodes: MindmapXmlNode[]; edges: MindmapXmlEdge[]; rootIds: string[] } {
+/** Parse the top-level <node> elements into nodes/edges. */
+function collectNodes(candidates: Iterable<DomElementLike>): {
+  nodes: MindmapXmlNode[]
+  edges: MindmapXmlEdge[]
+  rootIds: string[]
+} {
   const seenIds = new Set<string>()
   const nodes: MindmapXmlNode[] = []
   const edges: MindmapXmlEdge[] = []
@@ -163,7 +133,7 @@ function collectNodes(
 
   for (const el of candidates) {
     if (!isNodeElement(el)) continue
-    const { node, edges: subEdges } = nodeFromElement(el, seenIds, null, allowRoot)
+    const { node, edges: subEdges } = nodeFromElement(el, seenIds, null)
     nodes.push(node)
     rootIds.push(node.id)
     edges.push(...subEdges)
@@ -182,34 +152,6 @@ function flattenChildren(nodes: MindmapXmlNode[]): MindmapXmlNode[] {
   }
   for (const n of nodes) visit(n)
   return flat
-}
-
-/**
- * Parse an AI XML fragment (tolerant HTML parser).
- *
- * Error codes: empty_xml / text_unescaped / xml_parse_error / invalid_type / tree_invalid / asset_not_found.
- * Validation never yields partial results — any failing node throws for the whole input.
- */
-export async function parseXmlFragment(xml: string): Promise<ParsedFragment> {
-  const trimmed = xml.trim()
-  if (!trimmed) {
-    throw new MindmapXmlError('empty_xml', 'XML fragment is empty; no nodes produced')
-  }
-
-  const unescaped = findUnescapedInAttrValues(trimmed)
-  if (unescaped) {
-    throw new MindmapXmlError('text_unescaped', `Unescaped characters remain in text: ${unescaped}`)
-  }
-
-  const normalized = normalizeSelfClosingTags(trimmed)
-  const doc = await parseXmlTolerant(normalized)
-
-  const { nodes, edges, rootIds } = collectNodes(topLevelElements(doc), false)
-  if (nodes.length === 0) {
-    throw new MindmapXmlError('empty_xml', 'No <node> element found in the XML fragment')
-  }
-
-  return { nodes: flattenChildren(nodes), edges, rootIds }
 }
 
 // ─── File surface ──────────────────────────────────────────────────────────────────
@@ -274,7 +216,7 @@ function parseStyle(el: DomElementLike | undefined): MindLaneFile['mindmap']['st
   } as MindLaneFile['mindmap']['style']
 }
 
-function parseAsset(el: DomElementLike): NonNullable<MindLaneFile['assets']>[number] {
+function parseAsset(el: DomElementLike): MindLaneFile['assets'][number] {
   return {
     id: el.getAttribute('id') ?? newId(),
     mime: el.getAttribute('mime') ?? 'image/png',
@@ -283,33 +225,13 @@ function parseAsset(el: DomElementLike): NonNullable<MindLaneFile['assets']>[num
   }
 }
 
-function parseDocument(el: DomElementLike): MindLaneFile['documents'][number] {
-  const doc: MindLaneFile['documents'][number] = {
-    id: el.getAttribute('id') ?? '',
-    type: (el.getAttribute('type') as MindLaneFile['documents'][number]['type']) ?? 'text',
-    source: el.getAttribute('source') ?? '',
-    filename: el.getAttribute('filename') ?? '',
-    importedAt: el.getAttribute('importedAt') ?? new Date().toISOString(),
-  }
-  const title = el.getAttribute('title')
-  if (title) doc.title = title
-  const pageCountAttr = el.getAttribute('pageCount')
-  const pageCount = pageCountAttr !== null ? Number(pageCountAttr) : NaN
-  if (!Number.isNaN(pageCount)) doc.pageCount = pageCount
-  const textPath = el.getAttribute('textPath')
-  if (textPath) doc.textPath = textPath
-  const sha256 = el.getAttribute('sha256')
-  if (sha256) doc.sha256 = sha256
-  return doc
-}
-
 /** Parse the mindmap section (strict: exactly one tree, root node fixed to id="root"). */
 function parseMindmapSection(el: DomElementLike | undefined): {
   nodes: MindLaneNode[]
   edges: MindmapXmlEdge[]
 } {
   if (!el) return { nodes: [], edges: [] }
-  const { nodes, edges, rootIds } = collectNodes(Array.from(el.children), true)
+  const { nodes, edges, rootIds } = collectNodes(Array.from(el.children))
 
   if (nodes.length === 0) {
     throw new MindmapXmlError('empty_xml', 'mindmap section is empty: no root node')
@@ -327,7 +249,6 @@ function parseMindmapSection(el: DomElementLike | undefined): {
     )
   }
 
-  // Flatten the __children intermediate state
   const flat = flattenChildren(nodes)
 
   return {
@@ -359,7 +280,7 @@ export async function deserializeMindLaneFile(xml: string): Promise<MindLaneFile
   if (!trimmed) {
     throw new MindmapXmlError('empty_xml', 'File content is empty')
   }
-  const doc = await parseXmlStrict(normalizeSelfClosingTags(trimmed))
+  const doc = parseXmlStrict(normalizeSelfClosingTags(trimmed))
   const root = doc.documentElement
   if (root.tagName.toLowerCase() !== MINDLANE_ROOT_TAG) {
     throw new MindmapXmlError(
@@ -388,14 +309,10 @@ export async function deserializeMindLaneFile(xml: string): Promise<MindLaneFile
   const assetsEl = sectionElement(doc, 'assets')
   const assets = assetsEl ? childElements(assetsEl, 'asset').map(parseAsset) : []
 
-  const documentsEl = sectionElement(doc, 'documents')
-  const documents = documentsEl ? childElements(documentsEl, 'document').map(parseDocument) : []
-
   return {
     version: MINDLANE_XML_VERSION,
     metadata,
     mindmap: { nodes, edges, viewport, style },
     assets,
-    documents,
   }
 }

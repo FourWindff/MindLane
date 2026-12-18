@@ -45,7 +45,7 @@ export interface MindmapNodeSizeUpdate {
 
 /**
  * Every request that may enter the document service. `apply` is the only path
- * that changes the tree; human edits and AI writes use it identically.
+ * that changes the tree.
  * `addAssets` appends embedded images, which are document content too (they
  * live in the file's assets section), so the same owner validates both.
  */

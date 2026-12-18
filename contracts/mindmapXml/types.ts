@@ -1,19 +1,16 @@
 /**
- * Type and error contracts of the mindmapXml protocol module (PRD 5.x).
+ * Type and error contracts of the mindmapXml protocol module.
  *
- * XML is simultaneously the storage surface, the AI context surface and the
- * tool-argument surface; this module is the single boundary for
- * parse/serialize/validate. Error codes are in the PRD 5.4 table; tool results
- * go straight back to the AI and the prompt carries the recovery strategy.
+ * XML is the file storage format; this module is the single boundary for
+ * parse/serialize/validate.
  */
 
-/** Parse/validation error codes (PRD 5.4). */
+/** Parse/validation error codes. */
 export type MindmapXmlErrorCode =
   | 'xml_parse_error'
   | 'empty_xml'
   | 'block_not_found'
   | 'invalid_type'
-  | 'text_unescaped'
   | 'tree_invalid'
   | 'asset_not_found'
 
@@ -22,7 +19,7 @@ export const MINDLANE_XML_VERSION = '1.0'
 /** Root tag name (parsed case-insensitively). */
 export const MINDLANE_ROOT_TAG = 'mindlane'
 
-/** Tree node tag name (shared by AI fragments and the file's mindmap section). */
+/** Tree node tag name. */
 export const NODE_TAG = 'node'
 
 /** Embedded image asset (base64 data, no data: prefix). */

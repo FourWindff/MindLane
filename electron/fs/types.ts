@@ -1,16 +1,9 @@
-import type { McpServerUserState } from '../agent/mcp/types.js'
-import type { IpcResult, PalaceArtworkStyle, WorkspaceTreeEntry } from '../ipc.js'
+import type { IpcResult, WorkspaceTreeEntry } from '../ipc.js'
 
 // Boundary DTOs and the result envelope are declared once in the contracts module; the main-process fs domain re-exports and reuses the same types.
 export type { IpcResult, WorkspaceTreeEntry }
 
 export interface AppSettings {
-  chatModel: string
-  palaceArtworkStyle: PalaceArtworkStyle
-  activeProviders: {
-    chat: string
-  }
-  providerConfigs: Record<string, ProviderConfig>
   editor: {
     autoSaveIntervalMs: number
   }
@@ -19,27 +12,14 @@ export interface AppSettings {
   lastWorkspacePath: string | null
   recentWorkspacePaths: string[]
   restoreLastWorkspaceOnLaunch: boolean
-  workspacePathsByUuid: Record<string, string>
   filePathsByUuid: Record<string, string>
-  /** MCP user state: connection state and non-sensitive display info per server (no credentials) */
-  mcpServers: Record<string, McpServerUserState>
 }
 
 export interface WorkspaceState {
-  workspaceUuid: string
   lastOpenedFilePath: string | null
 }
 
-export interface ProviderConfig {
-  apiKey: string
-  baseUrl?: string
-}
-
 export const DEFAULT_SETTINGS: AppSettings = {
-  chatModel: '',
-  palaceArtworkStyle: 'vector',
-  activeProviders: { chat: 'dashscope' },
-  providerConfigs: {},
   editor: {
     autoSaveIntervalMs: 30_000,
   },
@@ -47,7 +27,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastWorkspacePath: null,
   recentWorkspacePaths: [],
   restoreLastWorkspaceOnLaunch: true,
-  workspacePathsByUuid: {},
   filePathsByUuid: {},
-  mcpServers: {},
 }

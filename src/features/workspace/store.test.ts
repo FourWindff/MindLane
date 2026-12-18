@@ -1,9 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { openFileRegistry } from '@/features/mindmap/model/openFileRegistry'
 import { resetRegistry } from '@/features/mindmap/model/registryReset.testutil'
 import { createEmptyFile } from '@contracts/fileFormat'
-import { deriveChatCapsuleEntries, useAiStore } from '@/features/chat/model/aiStore'
-import { connectChatWorkspaceSync } from '@/features/chat/model/workspaceSync'
 import { useWorkspaceStore } from './store'
 
 type WorkspaceApiOverrides = Partial<{
@@ -189,70 +187,5 @@ describe('parent folder deletion', () => {
 
     expect(ok).toBe(true)
     expect(openFileRegistry.getActive()).toBeNull()
-  })
-})
-
-describe('file deletion capsule cleanup', () => {
-  let disconnectWorkspaceSync: () => void
-
-  beforeEach(() => {
-    resetRegistry()
-    useWorkspaceStore.setState({ busy: false, lastError: null })
-    useAiStore.setState({
-      capsuleFiles: [],
-      filePaths: {},
-      fileChats: {},
-      currentFileUuid: null,
-      currentFilePath: null,
-    })
-    // The composition root registers the workspace → chat projection; without it
-    // the workspace store no longer pokes chat itself.
-    disconnectWorkspaceSync = connectChatWorkspaceSync()
-  })
-
-  afterEach(() => {
-    disconnectWorkspaceSync()
-  })
-
-  it('drops the deleted file from the capsule projection once the query stops returning it', async () => {
-    const api = installWorkspaceApis()
-    const chat = {
-      // The main process deleted the identity row, so the capsule query no
-      // longer returns the file; its session data stays in the store.
-      listCapsuleFiles: vi.fn(async () => ({ ok: true as const, data: { files: [] } })),
-    }
-    vi.stubGlobal('window', { mindlane: { workspace: api, chat } })
-    useWorkspaceStore.setState({ workspacePath: '/ws' })
-    // Before deletion: the query returned the file, so the capsule is visible.
-    useAiStore.setState({
-      capsuleFiles: [
-        {
-          fileUuid: 'file-a',
-          filePath: '/ws/a.mindlane',
-          lastActivityAt: '2026-06-18T00:01:00.000Z',
-        },
-      ],
-    })
-    const derive = () => {
-      const state = useAiStore.getState()
-      return deriveChatCapsuleEntries(state.capsuleFiles, {
-        fileChats: state.fileChats,
-        filePaths: state.filePaths,
-        currentFileUuid: state.currentFileUuid,
-        currentFilePath: state.currentFilePath,
-      })
-    }
-    expect(derive().find((entry) => entry.fileUuid === 'file-a')).toBeDefined()
-
-    const ok = await useWorkspaceStore.getState().deleteItem('/ws/a.mindlane')
-
-    expect(ok).toBe(true)
-    expect(api.deleteItem).toHaveBeenCalledWith({
-      targetPath: '/ws/a.mindlane',
-      workspacePath: '/ws',
-    })
-    await vi.waitFor(() => expect(useAiStore.getState().capsuleFiles).toEqual([]))
-    expect(derive().find((entry) => entry.fileUuid === 'file-a')).toBeUndefined()
-    expect(chat.listCapsuleFiles).toHaveBeenCalledWith({ workspacePath: '/ws' })
   })
 })

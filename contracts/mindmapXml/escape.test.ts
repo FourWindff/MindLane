@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { escapeXml, unescapeXml } from './escape'
-import { normalizeSelfClosingTags, findUnescapedInAttrValues } from './normalize'
+import { normalizeSelfClosingTags } from './normalize'
 
 describe('escapeXml', () => {
   it('escapes all 5 characters', () => {
@@ -37,23 +37,5 @@ describe('normalizeSelfClosingTags', () => {
   it('handles attributes with quoted > inside', () => {
     const input = '<node content="a > b" />'
     expect(normalizeSelfClosingTags(input)).toBe('<node content="a > b"></node>')
-  })
-})
-
-describe('findUnescapedInAttrValues', () => {
-  it('detects raw < inside attribute value (a<b trap)', () => {
-    expect(findUnescapedInAttrValues('<node content="a<b" />')).toContain('unescaped')
-  })
-
-  it('detects raw & inside attribute value', () => {
-    expect(findUnescapedInAttrValues('<node content="a & b" />')).toContain('unescaped')
-  })
-
-  it('accepts properly escaped values', () => {
-    expect(findUnescapedInAttrValues('<node content="a &amp; b &lt; c" />')).toBeNull()
-  })
-
-  it('accepts single-quoted attributes', () => {
-    expect(findUnescapedInAttrValues("<node content='a<b' />")).toContain('unescaped')
   })
 })

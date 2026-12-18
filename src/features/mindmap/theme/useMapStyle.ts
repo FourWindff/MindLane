@@ -4,8 +4,8 @@ import { VISUAL_VARIANTS } from './presets'
 /**
  * Current mindmap style, read straight from the active store.
  *
- * The data-* attributes that drive the CSS variant rules are set by
- * `MindmapView`'s `.mindmap-shell` wrapper, so no React context is needed.
+ * Styles read directly from the active store; `MindmapView` also exposes the
+ * current variant as data attributes on its wrapper.
  */
 export function useMapStyle() {
   const { structureType, visualVariant, colorScheme } = useActiveMindmapStore((s) => s.style)

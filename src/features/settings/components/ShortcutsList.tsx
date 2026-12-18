@@ -2,7 +2,6 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { formatComboLabel } from './formatComboLabel'
 import { shortcutRegistry } from '@/shared/shortcuts/ShortcutRegistry'
 import type { ShortcutRegistration } from '@/shared/shortcuts/types'
-import './shortcuts.css'
 
 const GROUP_LABEL: Record<string, string> = {
   app: 'App',
@@ -37,28 +36,31 @@ export function ShortcutsList() {
       if (ib !== -1) return 1
       return a.localeCompare(b)
     })
-    return pairs.map(([id, items]) => ({
-      id,
-      label: groupLabel(id),
-      items,
-    }))
+    return pairs.map(([id, items]) => ({ id, label: groupLabel(id), items }))
   }, [entries])
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {grouped.map((block) => (
-        <section key={block.id} className="shortcuts-panel__block">
-          <h3 className="shortcuts-panel__block-title">{block.label}</h3>
-          <ul className="shortcuts-panel__list">
+        <section key={block.id}>
+          <h3 className="mb-2 text-[0.72rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            {block.label}
+          </h3>
+          <ul className="overflow-hidden rounded-xl border bg-white/50">
             {block.items.map((item) => (
-              <li key={item.id} className="shortcuts-panel__row">
-                <kbd className="shortcuts-panel__kbd">{formatComboLabel(item.combo)}</kbd>
-                <span className="shortcuts-panel__desc">{item.description}</span>
+              <li
+                key={item.id}
+                className="grid grid-cols-[minmax(7rem,38%)_1fr] items-baseline gap-2.5 border-b px-3.5 py-2.5 last:border-b-0"
+              >
+                <kbd className="inline-block w-fit whitespace-nowrap rounded-md border bg-white/90 px-2 py-1 font-mono text-[0.72rem] shadow-[0_1.5px_0_rgba(28,25,23,0.08)]">
+                  {formatComboLabel(item.combo)}
+                </kbd>
+                <span className="text-sm text-foreground">{item.description}</span>
               </li>
             ))}
           </ul>
         </section>
       ))}
-    </>
+    </div>
   )
 }

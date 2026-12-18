@@ -1,15 +1,9 @@
 /**
- * Pure cascade-timing math for agent write fragments.
+ * Pure cascade-timing math for node deletion animations.
  *
- * - Enter: DFS pre-order (parent before child, siblings in layout order), each
- *   root subtree counting independently from 0.
  * - Exit: reverse pre-order (children before parent, leaves exit earliest).
  * - Tick = min(fixed tick, budget / node count): large trees compress to stay
- *   under the total budget, a single node always gets 0ms delay (identical
- *   entrance feel to a manual `addNode`).
- *
- * Lives in the contracts layer because the main-process document write path
- * stamps the same delays as the renderer's fragment landing.
+ *   under the total budget, a single node always gets 0ms delay.
  */
 
 import { getChildIdsOrdered } from './tree.js'
@@ -17,8 +11,6 @@ import type { MindmapXmlEdge, MindmapXmlNode } from '../mindmapXml/types.js'
 
 /** Fixed tick: the stagger step between consecutive nodes. */
 const CASCADE_BASE_TICK_MS = 100
-/** Enter budget cap: the last node's delay of a large fragment never exceeds it. */
-const CASCADE_ENTER_BUDGET_MS = 2000
 /** Exit budget cap (the reverse cascade is compressed the same way). */
 const CASCADE_EXIT_BUDGET_MS = 1000
 
@@ -48,24 +40,6 @@ function dfsPreOrderSequences(
 
 function compressTick(count: number, budgetMs: number): number {
   return Math.min(CASCADE_BASE_TICK_MS, budgetMs / Math.max(1, count))
-}
-
-/**
- * Enter delays: the i-th DFS pre-order node gets i × tick (each root subtree
- * counts independently). Returns node id → delay ms; multi-root fragments do
- * not constrain each other.
- */
-export function computeEnterDelays(
-  roots: string[],
-  nodes: MindmapXmlNode[],
-  edges: MindmapXmlEdge[],
-): Map<string, number> {
-  const delays = new Map<string, number>()
-  for (const seq of dfsPreOrderSequences(roots, nodes, edges)) {
-    const tick = compressTick(seq.length, CASCADE_ENTER_BUDGET_MS)
-    seq.forEach((id, i) => delays.set(id, Math.round(i * tick)))
-  }
-  return delays
 }
 
 /**

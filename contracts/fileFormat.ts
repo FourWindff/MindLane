@@ -1,7 +1,7 @@
-import type { PalaceNodeData, TextNodeData, ImageNodeData } from './nodeData.js'
+import type { TextNodeData, ImageNodeData } from './nodeData.js'
 import type { MindmapStyleState } from './mindmapStyle.js'
 
-export type { PalaceNodeData, PalaceStation } from './nodeData.js'
+export type { TextNodeData, ImageNodeData } from './nodeData.js'
 export type { MindLaneAsset } from './mindmapXml/types.js'
 import type { MindLaneAsset } from './mindmapXml/types.js'
 
@@ -30,7 +30,6 @@ export interface MindLaneFile {
   }
   /** Embedded image assets (XML assets section); nodes reference them via the asset attribute, deduped by sha256 */
   assets: MindLaneAsset[]
-  documents: DocumentRef[]
 }
 
 interface MindLaneEdge {
@@ -43,56 +42,11 @@ interface MindLaneEdge {
 
 export type MindLaneNode =
   | { id: string; type: 'text'; position: XY; data: TextNodeData }
-  | { id: string; type: 'palace'; position: XY; data: PalaceNodeData }
   | { id: string; type: 'image'; position: XY; data: ImageNodeData }
 
 interface XY {
   x: number
   y: number
-}
-
-export interface DocumentRef {
-  id: string
-  type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'markdown' | 'url' | 'text'
-  source: string
-  filename: string
-  importedAt: string
-  title?: string
-  pageCount?: number
-  /** Cache path (relative) of the parsed full text under userdata */
-  textPath?: string
-  /** Document content hash, used for cache hits and deduplication */
-  sha256?: string
-}
-
-/** One subgraph stage: step name + optional progress counts (same source as `step` stream events). */
-export interface ChatToolCallStep {
-  step: string
-  completed?: number
-  total?: number
-}
-
-export interface ChatToolCall {
-  name: string
-  args: Record<string, unknown>
-  result: string
-  /** Optional: tool result status (persisted with history). `running`/`success`/`error` are inferred from the tool result; `canceled` marks a tool left unfinished by a stop. Old sessions legitimately lack it. */
-  status?: 'running' | 'success' | 'error' | 'canceled'
-  /** Optional: subgraph stage trace (subgraph tools only). Old sessions legitimately lack it. */
-  steps?: ChatToolCallStep[]
-}
-
-interface ChatMessageAttachment {
-  name: string
-  type: DocumentRef['type']
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system'
-  content: string
-  toolCalls?: ChatToolCall[]
-  attachment?: ChatMessageAttachment
-  timestamp?: string
 }
 
 export function isTextNodeData(data: unknown): data is TextNodeData {
@@ -101,17 +55,6 @@ export function isTextNodeData(data: unknown): data is TextNodeData {
     data !== null &&
     'label' in data &&
     typeof (data as Record<string, unknown>).label === 'string'
-  )
-}
-
-export function isPalaceNodeData(data: unknown): data is PalaceNodeData {
-  if (typeof data !== 'object' || data === null) return false
-  const record = data as Record<string, unknown>
-  return (
-    typeof record.label === 'string' &&
-    (record.imageUrl === undefined || typeof record.imageUrl === 'string') &&
-    Array.isArray(record.stations) &&
-    Array.isArray(record.sourceNodeIds)
   )
 }
 
@@ -133,6 +76,5 @@ export function createEmptyFile(title = 'Untitled'): MindLaneFile {
       viewport: DEFAULT_VIEWPORT,
     },
     assets: [],
-    documents: [],
   }
 }

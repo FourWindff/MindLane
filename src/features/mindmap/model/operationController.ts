@@ -30,7 +30,6 @@ interface MindmapOperationState {
   nodes: Node[]
   edges: Edge[]
   selectedId: string | null
-  aiBusy: boolean
 }
 
 interface MindmapFlowPort {
@@ -43,7 +42,6 @@ interface MindmapFlowPort {
 
 interface MindmapSelectionPort {
   setSelectedId(id: string | null): void
-  setSelectedTopicIds(ids: string[]): void
   setHasSelection(hasSelection: boolean): void
 }
 
@@ -89,58 +87,41 @@ export function createMindmapOperationController({
 
   return {
     handleNodesChange(changes: NodeChange[]) {
-      const state = getState()
-      if (state.aiBusy) {
-        // Read-only during an AI stream, but dimension measurements must still
-        // land: without them freshly inserted nodes keep default sizes and
-        // their edges connect at the wrong points until a later interaction
-        // forces a re-measure. The dimension-triggered reflow is also what
-        // spreads siblings after a fragment insert.
-        editor.applyNativeNodeChanges(changes.filter((c) => c.type === 'dimensions'))
-        return
-      }
       editor.applyNativeNodeChanges(changes)
     },
 
     handleEdgesChange(changes: EdgeChange[]) {
-      if (getState().aiBusy) return
       editor.applyNativeEdgeChanges(changes)
     },
 
     handleSelectionChange(selectedNodes: Node[]) {
       selection.setSelectedId(selectedNodes[0]?.id ?? null)
-      selection.setSelectedTopicIds(
-        selectedNodes.filter((node) => node.type === 'text').map((node) => node.id),
-      )
       selection.setHasSelection(selectedNodes.length > 0)
     },
 
     startEditing(nodeId: string) {
-      if (getState().aiBusy) return
       editor.setNodeEditing(nodeId, true)
     },
 
     addChild() {
       const state = getState()
-      if (state.aiBusy) return
       editor.addChild(state.selectedId ?? 'root')
     },
 
     addSibling(mode: SiblingInsertMode = 'end') {
       const state = getState()
-      if (state.aiBusy || !state.selectedId) return
+      if (!state.selectedId) return
       editor.addSibling(state.selectedId, undefined, mode)
     },
 
     addParent() {
       const state = getState()
-      if (state.aiBusy || !state.selectedId) return
+      if (!state.selectedId) return
       editor.addParent(state.selectedId)
     },
 
     removeSelected() {
       const state = getState()
-      if (state.aiBusy) return
 
       const targets = state.nodes.filter(
         (node) => node.selected && node.id !== 'root' && !node.data?.exiting,
@@ -172,7 +153,7 @@ export function createMindmapOperationController({
      */
     removeNodeOnly(nodeId: string) {
       const state = getState()
-      if (state.aiBusy || nodeId === 'root') return
+      if (nodeId === 'root') return
       if (!state.nodes.some((node) => node.id === nodeId && !node.data?.exiting)) return
       const parentId = findParentId(state.edges, nodeId)
       if (!parentId) return
@@ -182,7 +163,6 @@ export function createMindmapOperationController({
     },
 
     reset() {
-      if (getState().aiBusy) return
       editor.reset()
       selection.setSelectedId('root')
     },
@@ -204,7 +184,7 @@ export function createMindmapOperationController({
       if (children.length === 0) return
 
       const parent = state.nodes.find((node) => node.id === parentId)
-      if (parent?.data?.collapsed === true && !state.aiBusy) {
+      if (parent?.data?.collapsed === true) {
         editor.setNodeCollapsed(parentId, false)
       }
 
@@ -240,11 +220,11 @@ export function createMindmapOperationController({
     },
 
     undo() {
-      if (!getState().aiBusy) editor.undo()
+      editor.undo()
     },
 
     redo() {
-      if (!getState().aiBusy) editor.redo()
+      editor.redo()
     },
   }
 }

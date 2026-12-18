@@ -21,13 +21,11 @@ describe('MindmapOperationController integration', () => {
         nodes: store.getState().nodes,
         edges: store.getState().edges,
         selectedId,
-        aiBusy: false,
       }),
       selection: {
         setSelectedId: (id) => {
           selectedId = id
         },
-        setSelectedTopicIds: vi.fn(),
         setHasSelection: vi.fn(),
       },
       flow: {

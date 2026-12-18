@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode, type RefObject } from 'react'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 
 interface ModalProps {
   /** Id of the title element, wired to `aria-labelledby` */
@@ -7,14 +9,14 @@ interface ModalProps {
   onCancel: () => void
   /** Enter submits; without it Enter is not intercepted (e.g. while busy) */
   onSubmit?: () => void
-  /** Element to focus after mount; without it focus is left alone (confirm dialogs keep their behavior) */
+  /** Element to focus after mount; without it focus is left alone */
   initialFocusRef?: RefObject<HTMLInputElement | null>
   /** Select the initial value on focus */
   selectInitial?: boolean
-  /** Backdrop className: the workspace home uses the container-positioned one, the rest use the viewport-filling default */
+  /** Extra classes for the overlay (e.g. positioning inside a container) */
   backdropClassName?: string
+  /** Extra classes for the dialog panel */
   panelClassName?: string
-  /** Panel ref; for callers that need to query elements inside the panel (e.g. autofocus) */
   panelRef?: RefObject<HTMLDivElement>
   children: ReactNode
 }
@@ -25,8 +27,8 @@ export function Modal({
   onSubmit,
   initialFocusRef,
   selectInitial,
-  backdropClassName = 'workspace-modal-backdrop',
-  panelClassName = 'workspace-modal',
+  backdropClassName,
+  panelClassName,
   panelRef,
   children,
 }: ModalProps) {
@@ -41,21 +43,17 @@ export function Modal({
   }, [initialFocusRef, selectInitial])
 
   return (
-    <div
-      className={backdropClassName}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel()
-      }}
-    >
-      <div
+    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+      <DialogContent
         ref={panelRef}
-        className={panelClassName}
-        role="dialog"
-        aria-modal="true"
         aria-labelledby={labelledBy}
+        hideClose
+        overlayClassName={cn('bg-foreground/20 backdrop-blur-md', backdropClassName)}
+        className={cn(
+          'w-[min(420px,calc(100%-2rem))] max-w-none gap-4 rounded-2xl border bg-background p-6 shadow-glass-lifted',
+          panelClassName,
+        )}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') onCancel()
           if (event.key === 'Enter' && onSubmit) {
             event.preventDefault()
             onSubmit()
@@ -63,7 +61,7 @@ export function Modal({
         }}
       >
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

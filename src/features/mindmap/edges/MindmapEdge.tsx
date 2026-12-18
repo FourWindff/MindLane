@@ -113,15 +113,10 @@ export function MindmapEdge(props: EdgeProps) {
     colorScheme,
   ])
 
-  // Edge timing for the cascade animation: the enter delay follows the target
-  // node (the edge draws in sync with its child entering), the exit delay
-  // follows the reverse cascade — both transient markers of the agent write path.
+  // Edge timing for the exit cascade: follows the target node's transient marker.
   const targetData = nodes.find((n) => n.id === target)?.data as
-    { justAdded?: boolean; cascadeDelay?: number; exitingDelay?: number } | undefined
+    { exitingDelay?: number } | undefined
   const edgeAnimateStyle = {
-    ...(typeof targetData?.cascadeDelay === 'number'
-      ? { '--edge-enter-delay': `${targetData.cascadeDelay}ms` }
-      : {}),
     ...(targetData?.exitingDelay ? { '--edge-exit-delay': `${targetData.exitingDelay}ms` } : {}),
   } as CSSProperties
   return (

@@ -1,16 +1,8 @@
 import type { Edge, Node, NodeChange, EdgeChange } from '@xyflow/react'
-import type { MindLaneFile, MindLaneAsset } from '@contracts/fileFormat'
+import type { MindLaneFile } from '@contracts/fileFormat'
 import { defaultNodeSize } from '@contracts/mindmapDocument/nodeSize'
-import { planFragmentInsert, planNodeReplacement } from '@contracts/mindmapDocument/fragment'
-import {
-  TRANSIENT_NODE_DATA_FLAGS,
-  stripTransientNodeData,
-  type MindmapDocument,
-  type MindmapDocumentEdge,
-  type MindmapDocumentNode,
-} from '@contracts/mindmapDocument/types'
+import { TRANSIENT_NODE_DATA_FLAGS, stripTransientNodeData } from '@contracts/mindmapDocument/types'
 import type { MindmapWireCommand } from '@contracts/mindmapDocument/wire'
-import { parseXmlFragment } from '@contracts/mindmapXml'
 import {
   CHILD_GAP_Y,
   CHILD_OFFSET_X,
@@ -31,14 +23,6 @@ const GLIDE_MS = 1000
 export type SiblingInsertMode = 'end' | 'above' | 'below'
 
 type ViewFlags = Array<{ nodeId: string; flags: Record<string, unknown> }>
-
-/** The projected nodes/edges in the authoritative document shape (the plan layer's input). */
-function documentOf(state: OpenFileState): MindmapDocument {
-  return {
-    nodes: state.nodes as MindmapDocumentNode[],
-    edges: state.edges as MindmapDocumentEdge[],
-  }
-}
 
 /** View-only data flags carried by a node's data (stripped before the command leaves the renderer). */
 function pickTransientFlags(data: Record<string, unknown>): Record<string, unknown> {
@@ -531,10 +515,9 @@ export class MindmapEditor {
     }
     for (const edge of this.state.edges) {
       if (!ids.has(edge.source) && !ids.has(edge.target)) continue
-      // Drop a lingering `mindmap-edge--enter` marker: agent-inserted edges
-      // keep it forever (nodes clear theirs on animationend, edges have no
-      // cleanup), and a completed enter animation (fill-mode both) pins the
-      // path at opacity 1, blocking the exit transition below.
+      // Drop a lingering `mindmap-edge--enter` marker; a completed enter
+      // animation (fill-mode both) pins the path at opacity 1, blocking the
+      // exit transition below.
       const classes = new Set(
         [...(edge.className ?? '').split(/\s+/), 'mindmap-edge', 'mindmap-edge--exiting'].filter(
           (name) => Boolean(name) && name !== 'mindmap-edge--enter',
@@ -551,57 +534,6 @@ export class MindmapEditor {
       this.batch(commands)
     }, delay)
     this.pendingDeleteTimers.add(timerId)
-  }
-
-  addDocumentRef(ref: import('@contracts/fileFormat').DocumentRef): void {
-    this.state.addDocumentRef(ref)
-  }
-
-  // ─── AI batch insert ───
-
-  /**
-   * Parse and insert an XML fragment (the simulator's agent-write entry, and the
-   * renderer half of the landing rules). Validation and command planning come
-   * from the shared plan layer, so the main-process write service and this path
-   * land a fragment the same way.
-   */
-  async insertFromXml(
-    xml: string,
-    options: { parentId?: string; position?: 'root' | 'child' | 'after' | 'before' } = {},
-    pendingAssets: MindLaneAsset[] = [],
-  ): Promise<void> {
-    const parsed = await parseXmlFragment(xml)
-    const commands = planFragmentInsert(
-      parsed,
-      documentOf(this.state),
-      [...this.state.assets, ...pendingAssets],
-      {
-        targetId: options.parentId,
-        position: options.position,
-        selectedId: this.state.nodes.find((node) => node.selected)?.id,
-      },
-    )
-    // Pending assets become live only after parsing and structural validation succeed.
-    for (const asset of pendingAssets) this.state.addAsset(asset)
-    this.batch(commands)
-    await this.whenSettled()
-  }
-
-  /**
-   * Replace a whole node (including its subtree, the updateMindmapNode front
-   * end): delete the old subtree, then reattach the fragment (same root id)
-   * under the old parent as one batch history entry.
-   */
-  async replaceNodeFromXml(xml: string, pendingAssets: MindLaneAsset[] = []): Promise<void> {
-    const parsed = await parseXmlFragment(xml)
-    const commands = planNodeReplacement(parsed, documentOf(this.state), [
-      ...this.state.assets,
-      ...pendingAssets,
-    ])
-    // Keep materialization in the same validated write operation as the replacement.
-    for (const asset of pendingAssets) this.state.addAsset(asset)
-    this.batch(commands)
-    await this.whenSettled()
   }
 
   // ─── ReactFlow native change forwarding ───
